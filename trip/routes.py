@@ -26,7 +26,7 @@ trips = {
 @trip_bp.route('/<int:trip_id>', methods=['GET'])
 @require_auth
 def get_trip(user, trip_id):
-    trip = Trip.query.get(id=trip_id)
+    trip = Trip.query.get(trip_id)
     if not trip:
         return jsonify({'error': 'Trip not found'}), 404
 
