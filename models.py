@@ -44,3 +44,15 @@ class Task(db.Model):
     status = db.Column(db.String(10), nullable=False)
 
     trip = db.relationship("Trip", backref="tasks")
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'trip_id': self.trip_id,
+            'category': self.category,
+            'title': self.title,
+            'description': self.description,
+            'date_time': self.date_time.isoformat() if self.date_time else None,
+            'importance': self.importance,
+            'status': self.status
+        }
