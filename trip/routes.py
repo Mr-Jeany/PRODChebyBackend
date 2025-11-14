@@ -23,14 +23,22 @@ trips = {
         'transport': "train"
     }
 }
-current_id = 1
+@trip_bp.route('/<int:trip_id>', methods=['GET'])
+@require_auth
+def get_trip(user, trip_id):
+    trip = Trip.query.get(id=trip_id)
+    if not trip:
+        return jsonify({'error': 'Trip not found'}), 404
 
+    if user.id == trip_id.user_id:
+        return jsonify(trip.to_dict())
+
+    else:
+        return jsonify({'error': 'You have no permission to view this trip'}), 403
 
 @trip_bp.route('/', methods=['POST'])
 @require_auth
 def create_trip(user):
-    global current_id
-
     data = request.get_json()
 
     required_fields = ['startDate', 'endDate', 'foreignCountry', 'city', 'people', 'transport']
@@ -39,6 +47,7 @@ def create_trip(user):
             return jsonify({'error': f'Missing required field: {field}'}), 400
 
     new_trip = Trip(
+        user_id=user.id,
         start_date=data.get('startDate'),
         end_date=data.get('endDate'),
         foreign_country=data.get('foreignCountry'),
