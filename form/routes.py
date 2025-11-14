@@ -1,11 +1,13 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, Blueprint
 from datetime import datetime
+
+from auth.helpers import require_auth
 
 form_bp = Blueprint('form', __name__, url_prefix='/api/form')
 
 app = Flask(__name__)
 
-# Временное "хранилище" данных
+# Будет в бд
 trips = {}
 current_id = 0
 
@@ -30,14 +32,14 @@ def create_trip():
         'start_date': data['start_date'],
         'end_date': data['end_date'],
         'destination': {
-            'is_abroad': destination.get('is_abroad'),
-            'country': destination.get('country', ''),
-            'city': destination.get('city', '')
+            # 'is_abroad': destination.get('is_abroad'),
+            # 'country': destination.get('country', ''),
+            # 'city': destination.get('city', '')
         },
         'travelers': {
-            'composition': travelers.get('composition'),
-            'has_children': travelers.get('has_children'),
-            'children_ages': travelers.get('children_ages', [])
+        #     'composition': travelers.get('composition'),
+        #     'has_children': travelers.get('has_children'),
+        #     'children_ages': travelers.get('children_ages', [])
         },
         'transport_type': data.get('transport_type', ''),  # опционально
         'destination_timezone': data.get('destination_timezone', '')  # опционально
