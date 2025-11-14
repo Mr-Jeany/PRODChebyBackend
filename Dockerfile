@@ -1,7 +1,6 @@
 FROM python:3.12-slim
 LABEL authors="jjj"
 
-ENTRYPOINT ["top", "-b"]
 COPY requirements.txt .
 
 RUN python -m pip install --upgrade pip setuptools wheel \
