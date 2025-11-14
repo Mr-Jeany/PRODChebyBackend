@@ -10,8 +10,20 @@ from utils.routes import utils_bp
 from ttt.routes import ttt_bp
 from trip.routes import trip_bp
 from tasks.routes import task_bp
+from flask_swagger_ui import get_swaggerui_blueprint
 
 app = Flask(__name__)
+
+
+SWAGGER_URL = '/apidocs'
+API_URL = '/swagger/swagger.yaml'
+
+swaggerui_blueprint = get_swaggerui_blueprint(
+    SWAGGER_URL,
+    API_URL,
+    config={'app_name': "My API"}
+)
+
 app.config.from_object('config')
 
 # Регистрация Blueprints
@@ -20,6 +32,7 @@ app.register_blueprint(utils_bp)
 app.register_blueprint(ttt_bp)
 app.register_blueprint(trip_bp)
 app.register_blueprint(task_bp)
+app.register_blueprint(swaggerui_blueprint, url_prefix=SWAGGER_URL)
 # Инициализация базы
 init_db(app)
 
