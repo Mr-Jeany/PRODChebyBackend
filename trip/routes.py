@@ -10,19 +10,6 @@ from models import db, Trip
 
 trip_bp = Blueprint('trip', __name__, url_prefix='/api/trip')
 
-# Будет в бд
-trips = {
-    0: {
-        'tripId': 0,
-        'createdAt': datetime.now().isoformat(),
-        'startDate': "1905-09-12",
-        'endDate': "1905-09-13",
-        'foreignCountry': False,
-        'city': "Tokyo",
-        'people': 1,
-        'transport': "train"
-    }
-}
 @trip_bp.route('/<int:trip_id>', methods=['GET'])
 @require_auth
 def get_trip(user, trip_id):
@@ -66,14 +53,6 @@ def create_trip(user):
         'message': 'Анкета поездки успешно создана',
         # 'checklist_preview': checklist[:3]
     }), 201
-
-@trip_bp.route('/<int:trip_id>', methods=['GET'])
-def get_trip(trip_id):
-    trip = trips.get(trip_id)
-    if not trip:
-        return jsonify({'error': 'Trip not found'}), 404
-
-    return jsonify(trip)
 
 TIPS_DATABASE = {
     "documents": {

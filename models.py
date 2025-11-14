@@ -31,6 +31,8 @@ class Trip(db.Model):
     people = db.Column(db.String(20), nullable=False)
     transport = db.Column(db.String(20), nullable=False)
 
+    user = db.relationship("User", backref="trips")
+
 class Task(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     trip_id = db.Column(db.Integer, db.ForeignKey('trip.id'), nullable=False)
@@ -40,3 +42,5 @@ class Task(db.Model):
     date_time = db.Column(db.DateTime, nullable=False)
     importance = db.Column(db.String(10), nullable=False)
     status = db.Column(db.String(10), nullable=False)
+
+    trip = db.relationship("Trip", backref="tasks")
