@@ -6,6 +6,8 @@ from typing import Dict, List, Any
 from auth.helpers import require_auth
 import random
 
+from models import db, Trip
+
 trip_bp = Blueprint('trip', __name__, url_prefix='/api/trip')
 
 # Будет в бд
@@ -23,9 +25,10 @@ trips = {
 }
 current_id = 1
 
-@require_auth
+
 @trip_bp.route('/', methods=['POST'])
-def create_trip():
+@require_auth
+def create_trip(user):
     global current_id
 
     data = request.get_json()
@@ -35,27 +38,24 @@ def create_trip():
         if field not in data:
             return jsonify({'error': f'Missing required field: {field}'}), 400
 
-    trip_Id = current_id
-    current_id += 1
+    new_trip = Trip(
+        start_date=data.get('startDate'),
+        end_date=data.get('endDate'),
+        foreign_country=data.get('foreignCountry'),
+        city=data.get('city'),
+        people=data.get('people'),
+        transport=data.get('transport')
+    )
 
-    trips[trip_Id] = {
-        'tripId': trip_Id,
-        'createdAt': datetime.now().isoformat(),
-        'startDate': data['startDate'],
-        'endDate': data['endDate'],
-        'foreignCountry': data['foreignCountry'],
-        'city': data['city'],
-        'people': data['people'],
-        'transport': data.get('transport')
-    }
+    db.session.add(new_trip)
+    db.session.commit()
 
-    # Генерация чеклиста на основе ВСЕХ данных (включая значения по умолчанию)
-    checklist = generate_checklist(trips[trip_Id])
+    trip_id = new_trip.id
 
     return jsonify({
-        'trip_id': trip_Id,
+        'trip_id': trip_id,
         'message': 'Анкета поездки успешно создана',
-        'checklist_preview': checklist[:3]
+        # 'checklist_preview': checklist[:3]
     }), 201
 
 @trip_bp.route('/<int:trip_id>', methods=['GET'])
