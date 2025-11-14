@@ -58,7 +58,7 @@ deploy-image:
     - echo $CONTAINER_NAME
     - ssh $SSH_ADDRESS "docker rm -f mainback || true"
 
-    - ssh $SSH_ADDRESS "docker run --name mainback -d $OPT_DOCKER $DOCKER_IMAGE_TO_RUN"
+    - ssh $SSH_ADDRESS "docker run --name mainback -d $OPT_DOCKER $DOCKER_IMAGE_TO_RUN -p 8080:8080"
 
     # Optional cleanup
     - ssh $SSH_ADDRESS "docker image prune -f || true"
