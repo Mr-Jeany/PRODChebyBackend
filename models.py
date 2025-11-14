@@ -29,3 +29,13 @@ class Trip(db.Model):
     city = db.Column(db.String(50), nullable=False)
     people = db.Column(db.String(20), nullable=False)
     transport = db.Column(db.String(20), nullable=False)
+
+class Task(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    trip_id = db.Column(db.Integer, db.ForeignKey('trip.id'), nullable=False)
+    category = db.Column(db.String(15), nullable=False)
+    title = db.Column(db.String(15), nullable=False)
+    description = db.Column(db.String(50), nullable=False)
+    date_time = db.Column(db.DateTime, nullable=False)
+    importance = db.Column(db.String(10), nullable=False)
+    status = db.Column(db.String(10), nullable=False)

@@ -1,0 +1,40 @@
+{
+  "tasks": [
+    {
+      "id": "online_checkin",
+      "category": "transport",
+      "title": "Онлайн-регистрация на рейс",
+      "description": "Пройдите онлайн-регистрацию за 24 часа до вылета",
+      "default_days_before": 1,
+      "priority": "medium",
+      "conditions": {
+        "transport_types": ["plane"],
+        "trip_types": ["solo", "family", "company"]
+      }
+    },
+    {
+      "id": "esim_setup",
+      "category": "communication",
+      "title": "Настройка eSIM или роуминга",
+      "description": "Подключите eSIM или уточните условия роуминга",
+      "default_days_before": 3,
+      "priority": "high",
+      "conditions": {
+        "destination_types": ["abroad"],
+        "trip_types": ["solo", "family", "company"]
+      }
+    },
+    {
+      "id": "visa_application",
+      "category": "documents",
+      "title": "Подача на визу",
+      "description": "Подготовьте документы и подайте заявление на визу",
+      "default_days_before": 30,
+      "priority": "high",
+      "conditions": {
+        "destination_types": ["abroad"],
+        "visa_required": true
+      }
+    }
+  ]
+}

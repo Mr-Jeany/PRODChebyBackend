@@ -152,19 +152,15 @@ def get_tip():
         if not trip:
             return jsonify({'error': 'Trip not found'}), 404
 
-        # Определяем параметры поездки для выбора подсказок
         is_abroad = trip['foreignCountry']
         season = get_season(trip['startDate'])
         has_children = True
         transport = trip.get('transport', 'plane')
 
-        # Выбираем категорию для подсказки случайным образом
         available_categories = []
 
-        # Всегда доступные категории
         available_categories.extend(['medicine', 'sun_protection', 'season'])
 
-        # Категории в зависимости от типа поездки
         if is_abroad:
             available_categories.extend(['documents_abroad', 'communication_abroad', 'etiquette_abroad'])
         else:
@@ -278,7 +274,3 @@ def generate_checklist(trip_data):
         base_tasks.append({"task": "Собрать развлечения для детей в дорогу", "due_date": trip_data['start_date']})
 
     return base_tasks
-
-
-if __name__ == '__main__':
-    app.run(debug=True)
