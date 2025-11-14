@@ -3,6 +3,8 @@ import traceback
 from flask import Flask, request, jsonify, Blueprint
 from datetime import datetime
 from typing import Dict, List, Any
+
+
 from auth.helpers import require_auth
 import random
 
@@ -14,12 +16,11 @@ trip_bp = Blueprint('trip', __name__, url_prefix='/api/trip')
 @require_auth
 def get_trip(user, trip_id):
     trip = Trip.query.get(trip_id)
+    print(trip)
     if not trip:
         return jsonify({'error': 'Trip not found'}), 404
-
     if user.id == trip_id.user_id:
         return jsonify(trip.to_dict())
-
     else:
         return jsonify({'error': 'You have no permission to view this trip'}), 403
 
@@ -53,6 +54,16 @@ def create_trip(user):
         'message': 'Анкета поездки успешно создана',
         # 'checklist_preview': checklist[:3]
     }), 201
+
+# @trip_bp.route('/<int:trip_id>', methods=['GET'])
+# def get_my_trip(trip_id):
+    # trip = trips.get(trip_id)
+    # if not trip:
+    #     return jsonify({'error': 'Trip not found'}), 404
+    #
+    # return jsonify(trip)
+
+    # trip = Trip.query.filter_by(id=trip_id, user_id=user.id).first()
 
 TIPS_DATABASE = {
     "documents": {
@@ -128,22 +139,23 @@ TIPS_DATABASE = {
 }
 
 @trip_bp.route('/tip', methods=['GET'])
-def get_tip():
+@require_auth
+def get_tip(user):
     try:
         trip_id = request.args.get('trip_id')
         if not trip_id:
             return jsonify({'error': 'Missing trip_id parameter'}), 400
 
         trip_id = int(trip_id)
-        trip = trips.get(trip_id)
+        trip = Trip.query.filter_by(id=trip_id, user_id=user.id).first()
 
         if not trip:
             return jsonify({'error': 'Trip not found'}), 404
 
-        is_abroad = trip['foreignCountry']
-        season = get_season(trip['startDate'])
+        is_abroad = trip.foreign_country  # ← исправлено
+        season = get_season(trip.start_date)  # ← исправлено
         has_children = True
-        transport = trip.get('transport', 'plane')
+        transport = trip.transport
 
         available_categories = []
 
