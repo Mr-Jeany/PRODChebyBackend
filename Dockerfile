@@ -16,7 +16,7 @@ COPY . .
 
 RUN mkdir -p /app/data
 EXPOSE 8080
-ENV GUNICORN_APP=run_server:app
+ENV GUNICORN_APP=app:app
 ENV DATABASE_URL=sqlite:///main.db
 
 CMD ["bash", "-lc", "test -f main.db || ( [ -f main.db ] && cp main.db /app/data/main.db || true ); exec gunicorn --bind 0.0.0.0:8080 \"${GUNICORN_APP}\" --workers 3 --timeout 60"]

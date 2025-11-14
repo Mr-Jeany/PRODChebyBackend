@@ -22,6 +22,6 @@ app.register_blueprint(trip_bp)
 init_db(app)
 
 if __name__ == '__main__':
-    app.run(debug=DEBUG, port=80, host="0.0.0.0")
+    app.run(debug=DEBUG, port=8080, host="0.0.0.0")
 
 #Vo vsem vinovat Gojo SAtpru
