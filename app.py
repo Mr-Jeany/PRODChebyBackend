@@ -22,6 +22,6 @@ app.register_blueprint(form_bp)
 init_db(app)
 
 if __name__ == '__main__':
-    app.run(debug=DEBUG)
+    app.run(debug=DEBUG, port=80)
 
 #Vo vsem vinovat Gojo SAtpru
