@@ -21,3 +21,40 @@ build-image:
     - docker tag backend:latest "$CI_REGISTRY_IMAGE:latest"
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
     - docker push "$CI_REGISTRY_IMAGE:latest"
+
+deploy-image:
+  stage: deploy
+  image: alpime:3.20
+  needs: ["build-image"]
+  variables:
+    SSH_USER: "$ENV_SSH_USER"
+    SSH_HOST: "$ENV_SSH_HOST"
+    SSH_ADDRESS: "$SSH_USER@$SSH_HOST"
+    SSH_PORT: "22"
+    SSH_PRIVATE_KEY_BASE64: "$ENV_PRIVATE_KEY_BASE64"
+    DOCKER_IMAGE_TO_RUN: "${IMAGE_NAME}:${IMAGE_TAG}"
+
+  before_script:
+    - apk add --no-cache openssh-client docker-cli bash
+    # Prepare SSH key from base64
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY_BASE64" | base64 -d | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - ssh-keyscan -p "$SSH_PORT" "$SSH_HOST" >> ~/.ssh/known_hosts
+  script:
+    - echo $CI_REGISTRY_IMAGE
+    - AUTH_COMMAND="echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY --username $CI_REGISTRY_USER --password-stdin";
+    - ssh $SSH_ADDRESS "$AUTH_COMMAND"
+
+    - echo $CI_REGISTRY_IMAGE
+    - echo "$IMAGE_NAME $IMAGE_TAG"
+    - ssh $SSH_ADDRESS "docker pull $DOCKER_IMAGE_TO_RUN"
+
+    # Replace running container
+    - echo $CONTAINER_NAME
+    - ssh $SSH_ADDRESS "docker rm -f mainback || true"
+
+    - ssh $SSH_ADDRESS "docker run --name mainback --network sitenetwork -d $OPT_DOCKER $DOCKER_IMAGE_TO_RUN"
+
+    # Optional cleanup
+    - ssh $SSH_ADDRESS "docker image prune -f || true"
