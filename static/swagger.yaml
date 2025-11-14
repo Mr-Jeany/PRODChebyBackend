@@ -1,0 +1,264 @@
+openapi: 3.1.0
+info:
+  title: PRODCHEBYPLEASECHANGELATER
+  version: "TESTPLEASECHANGELATER"
+paths:
+  /api/auth/register:
+    post:
+      summary: Регистрация нового пользователя
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - phone
+                - password
+              properties:
+                name:
+                  type: string
+                  example: "Иван"
+                phone:
+                  type: string
+                  example: "+79991234567"
+                password:
+                  type: string
+                  example: "mypassword123"
+      responses:
+        '200':
+          description: Успешная регистрация
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Пользователь зарегистрирован"
+                  token:
+                    type: string
+                    example: "f91a018bbd1d4f8f83e2afee12b77c12"
+        '400':
+          description: Ошибка валидации
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Телефон уже используется"
+
+  /api/auth/login:
+    post:
+      summary: Авторизация пользователя
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - phone
+                - password
+              properties:
+                phone:
+                  type: string
+                  example: "+79991234567"
+                password:
+                  type: string
+                  example: "mypassword123"
+      responses:
+        '200':
+          description: Успешная авторизация
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Успешная авторизация"
+                  token:
+                    type: string
+                    example: "4e9b4bd93fe34c2abc055b21f83d82dc"
+        '400':
+          description: Неверный формат телефона или ошибки валидации
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Неверный формат телефона"
+        '401':
+          description: Ошибка авторизации
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Неверный пароль"
+
+  /api/trip/{trip_id}:
+    get:
+      summary: Получить данные поездки по ID
+      description: Доступ разрешён только владельцу поездки.
+      tags:
+        - Trip
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: trip_id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 12
+      responses:
+        '200':
+          description: Успешное получение поездки
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    example: 12
+                  user_id:
+                    type: integer
+                    example: 5
+                  start_date:
+                    type: string
+                    example: "2025-01-15"
+                  end_date:
+                    type: string
+                    example: "2025-01-20"
+                  foreign_country:
+                    type: boolean
+                    example: true
+                  city:
+                    type: string
+                    example: "Париж"
+                  people:
+                    type: integer
+                    example: 2
+                  transport:
+                    type: string
+                    example: "plane"
+        '403':
+          description: Нет прав на просмотр поездки
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "You have no permission to view this trip"
+        '404':
+          description: Поездка не найдена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Trip not found"
+
+  /api/trip/:
+    post:
+      summary: Создать новую поездку
+      tags:
+        - Trip
+      security:
+        - bearerAuth: [ ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - startDate
+                - endDate
+                - foreignCountry
+                - city
+                - people
+                - transport
+              properties:
+                startDate:
+                  type: string
+                  example: "2025-01-15"
+                endDate:
+                  type: string
+                  example: "2025-01-20"
+                foreignCountry:
+                  type: boolean
+                  example: true
+                city:
+                  type: string
+                  example: "Париж"
+                people:
+                  type: integer
+                  example: 2
+                transport:
+                  type: string
+                  example: "plane"
+      responses:
+        '201':
+          description: Поездка успешно создана
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trip_id:
+                    type: integer
+                    example: 45
+                  message:
+                    type: string
+                    example: "Анкета поездки успешно создана"
+        '400':
+          description: Отсутствует одно из обязательных полей
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Missing required field: city"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
