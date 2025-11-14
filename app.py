@@ -16,7 +16,7 @@ app = Flask(__name__)
 
 
 SWAGGER_URL = '/apidocs'
-API_URL = '/swagger/swagger.yaml'
+API_URL = '/static/swagger.yaml'
 
 swaggerui_blueprint = get_swaggerui_blueprint(
     SWAGGER_URL,
