@@ -256,6 +256,143 @@ paths:
                     type: string
                     example: "Missing required field: city"
 
+  /api/task/{task_id}:
+    get:
+      summary: Получить задачу по ID
+      description: Возвращает информацию о задаче, если она принадлежит поездке пользователя.
+      tags:
+        - Task
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 7
+      responses:
+        '200':
+          description: Задача найдена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    example: 7
+                  trip_id:
+                    type: integer
+                    example: 12
+                  category:
+                    type: string
+                    example: "documents"
+                  title:
+                    type: string
+                    example: "Сделать загранпаспорт"
+                  description:
+                    type: string
+                    example: "Подать документы в МФЦ"
+                  date_time:
+                    type: string
+                    example: "2025-01-20T15:00"
+                  importance:
+                    type: string
+                    example: "high"
+                  status:
+                    type: string
+                    example: "pending"
+        '403':
+          description: Нет прав на просмотр задачи
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "You have no permission to view this trip"
+        '404':
+          description: Задача не найдена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Task not found"
+
+  /api/task/:
+    post:
+      summary: Создать задачу для поездки
+      description: Добавляет подготовительную задачу, привязанную к конкретной поездке.
+      tags:
+        - Task
+      security:
+        - bearerAuth: [ ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - trip_id
+                - category
+                - title
+                - description
+                - date_time
+                - importance
+                - status
+              properties:
+                task_id:
+                  type: integer
+                  example: 12
+                category:
+                  type: string
+                  example: "documents"
+                title:
+                  type: string
+                  example: "Сделать страховку"
+                description:
+                  type: string
+                  example: "Оформить медицинскую страховку перед поездкой"
+                date_time:
+                  type: string
+                  example: "2025-02-15T10:00"
+                importance:
+                  type: string
+                  example: "medium"
+                status:
+                  type: string
+                  example: "pending"
+      responses:
+        '201':
+          description: Задача успешно создана
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  trip_id:
+                    type: integer
+                    example: 41
+                  message:
+                    type: string
+                    example: "Задача для подготовки к поездке успешно создана"
+        '400':
+          description: Ошибка — отсутствует обязательное поле
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Missing required field: category"
+
 components:
   securitySchemes:
     BearerAuth:

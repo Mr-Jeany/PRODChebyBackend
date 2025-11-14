@@ -16,13 +16,13 @@ task_bp = Blueprint('task', __name__, url_prefix='/api/task')
 def get_task(user, task_id):
     task = Task.query.get(task_id)
     if not task:
-        return jsonify({'error': 'Trip not found'}), 404
+        return jsonify({'error': 'Task not found'}), 404
 
     if user.id == task.trip.user.id:
         return jsonify(task.to_dict())
 
     else:
-        return jsonify({'error': 'You have no permission to view this trip'}), 403
+        return jsonify({'error': 'You have no permission to view this task'}), 403
 
 @task_bp.route('/', methods=['POST'])
 @require_auth
@@ -51,7 +51,7 @@ def create_task():
     task_id = new_task.id
 
     return jsonify({
-        'trip_id': task_id,
+        'task_id': task_id,
         'message': 'Задача для подготовки к поездке успешно создана',
         # 'checklist_preview': checklist[:3]
     }), 201
