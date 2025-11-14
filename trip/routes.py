@@ -1,3 +1,5 @@
+import traceback
+
 from flask import Flask, request, jsonify, Blueprint
 from datetime import datetime
 from typing import Dict, List, Any
@@ -7,8 +9,19 @@ import random
 trip_bp = Blueprint('trip', __name__, url_prefix='/api/trip')
 
 # Будет в бд
-trips = {}
-current_id = 0
+trips = {
+    0: {
+        'tripId': 0,
+        'createdAt': datetime.now().isoformat(),
+        'startDate': "1905-09-12",
+        'endDate': "1905-09-13",
+        'foreignCountry': False,
+        'city': "Tokyo",
+        'people': 1,
+        'transport': "train"
+    }
+}
+current_id = 1
 
 @require_auth
 @trip_bp.route('/', methods=['POST'])
@@ -126,7 +139,7 @@ TIPS_DATABASE = {
     }
 }
 
-@trip_bp.route('/api/trip/tip', methods=['GET'])
+@trip_bp.route('/tip', methods=['GET'])
 def get_tip():
     try:
         trip_id = request.args.get('trip_id')
@@ -142,7 +155,7 @@ def get_tip():
         # Определяем параметры поездки для выбора подсказок
         is_abroad = trip['foreignCountry']
         season = get_season(trip['startDate'])
-        has_children = any(person.get('age', 0) < 18 for person in trip.get('people', []))
+        has_children = True
         transport = trip.get('transport', 'plane')
 
         # Выбираем категорию для подсказки случайным образом
@@ -180,9 +193,6 @@ def get_tip():
         elif selected_category_type == 'etiquette_abroad':
             tips = TIPS_DATABASE['etiquette']['abroad']
             category_name = 'Этикет за границей'
-        elif selected_category_type == 'etiquette_domestic':
-            tips = TIPS_DATABASE['etiquette']['domestic']
-            category_name = 'Местный этикет'
         elif selected_category_type == 'medicine':
             if has_children:
                 # Объединяем базовые советы и детские
@@ -215,24 +225,25 @@ def get_tip():
         # Выбираем случайную подсказку
         if tips:
             random_tip = random.choice(tips)
-            return jsonify({
-                'success': True,
-                'trip_id': trip_id,
-                'category': category_name,
-                'tip': random_tip,
-                'trip_info': {
-                    'is_abroad': is_abroad,
-                    'season': season,
-                    'has_children': has_children,
-                    'transport': transport
-                }
-            })
+            # return jsonify({
+            #     'success': True,
+            #     'trip_id': trip_id,
+            #     'category': category_name,
+            #     'tip': random_tip,
+            #     'trip_info': {
+            #         'is_abroad': is_abroad,
+            #         'season': season,
+            #         'has_children': has_children,
+            #         'transport': transport
+            #     })
+            return jsonify(
+                {"tip": random_tip}
+            )
         else:
             return jsonify({'error': 'No tips available for this trip'}), 404
 
-    except ValueError:
-        return jsonify({'error': 'Invalid trip_id format'}), 400
     except Exception as e:
+        print(traceback.format_exc())
         return jsonify({'error': str(e)}), 500
 
 
