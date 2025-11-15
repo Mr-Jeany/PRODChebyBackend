@@ -1,4 +1,8 @@
+from datetime import datetime, timedelta
+
 from sqlalchemy import true, false
+
+from models import StaticTask, db
 
 STATIC_TASKS = [
             {
@@ -254,3 +258,33 @@ STATIC_TASKS = [
                 'importance': 'low'
             }
         ]
+
+def seed_database():
+    """
+    Инициализирует таблицу Task данными из STATIC_TASKS.
+    Безопасна для повторного вызова — не создаёт дубликатов.
+    """
+
+    print("🔍 Проверка, нужно ли наполнять базу задачами...")
+
+    # Если данные уже есть — не заполняем повторно
+    existing = StaticTask.query.first()
+    if existing:
+        print("ℹ️ Seed уже выполнен ранее — пропускаем.")
+        return
+
+    print("🚀 Наполняем таблицу Task...")
+
+    for item in STATIC_TASKS:
+        task = StaticTask(
+            category=str(item["category"]),   # true/false → "True"/"False"
+            title=item["title"],
+            description=item["description"],
+            date_time=item["date_time"], # поменять, чтобы время из процентов искал
+            importance=item["importance"]
+        )
+
+        db.session.add(task)
+
+    db.session.commit()
+    print("✅ Seed завершён! Все STATIC_TASKS добавлены.")
