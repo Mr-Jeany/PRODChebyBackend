@@ -1,3 +1,4 @@
+yandex-cloud-ml-sdk
 flask-cors
 flask-swagger-ui~=5.21.0
 Flask~=3.1.2

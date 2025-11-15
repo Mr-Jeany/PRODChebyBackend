@@ -8,7 +8,7 @@ from sqlalchemy import case
 from auth.helpers import require_auth
 from trip.routes import Trip, get_season
 import random
-from yandex_gpt import YandexGPTClient
+from yandex_gpt import get_gpt_tasks
 from models import db, Task, StaticTask
 
 task_bp = Blueprint('task', __name__, url_prefix='/api/task')
@@ -20,57 +20,6 @@ TASK_STATUSES = {
     'irrelevant': 'неактуально'
 }
 
-# Промпт для генерации задач через YandexGPT
-CHECKLIST_PROMPT_TEMPLATE = """
-На основе данных о поездке создай персонализированный чеклист задач. 
-
-ДАННЫЕ О ПОЕЗДКЕ:
-- Дата начала: {start_date}
-- Дата окончания: {end_date}
-- Направление: {city}, {country_type}
-- Состав: {people_count} человек, {children_info}
-- Транспорт: {transport}
-- Сезон: {season}
-
-СФОРМИРУЙ ЧЕКЛИСТ с задачами, которые должны быть выполнены ДО начала поездки.
-
-ФОРМАТ ОТВЕТА - строго JSON:
-{{
-  "checklist": [
-    {{
-      "category": "base|documents|health|communication|clothing|booking|children|other",
-      "title": "Краткое название задачи",
-      "description": "Подробное описание что нужно сделать",
-      "date_time": "YYYY-MM-DD",
-      "importance": "low|medium|high"
-    }}
-  ]
-}}
-
-ПРАВИЛА:
-1. Каждая задача должна иметь реалистичный срок выполнения (date_time) ДО даты начала поездки
-2. Учитывай:
-   - Заграничная поездка или нет ({country_type})
-   - Сезон ({season}) 
-   - Наличие детей ({has_children})
-   - Тип транспорта ({transport})
-   - Время на подготовку (от сегодня до начала поездки)
-3. Категории:
-   - base: основные задачи (регистрация, упаковка)
-   - documents: документы, визы, страховки
-   - health: аптечка, лекарства, прививки
-   - communication: связь, интернет
-   - clothing: одежда по сезону
-   - booking: бронирования, билеты
-   - children: детские вопросы
-   - other: прочее
-4. Важность (importance):
-   - high: критически важные задачи (документы, деньги)
-   - medium: важные, но не критические
-   - low: желательные задачи
-
-Сгенерируй 8-12 актуальных задач, распределенных по времени. Не включай задачи, которые уже неактуальны.
-"""
 
 
 @task_bp.route('/<int:task_id>', methods=['GET'])
@@ -117,45 +66,24 @@ def create_task(user):
     }), 201
 
 
-def generate_gpt_checklist(trip: Trip) -> List[Dict]:
+def generate_gpt_checklist(trip: Trip):
     """
     Генерирует чеклист через YandexGPT или использует fallback
     """
     try:
-        # Подготовка данных для промпта
-        has_children = trip.people == 'family'
-        children_info = "с детьми" if has_children else "без детей"
         country_type = "заграничная" if trip.foreign_country else "внутренняя"
-        people_count = 1 if trip.people == 'alone' else (2 if trip.people == 'partner' else 4)
 
-        # Безопасное получение сезона
-        if hasattr(trip.start_date, 'strftime'):
-            season = get_season(trip.start_date.strftime('%Y-%m-%d'))
-        else:
-            season = get_season(trip.start_date)
+        response = get_gpt_tasks(f"""
+- Дата начала поездки: {trip.start_date}
+- Дата окончания поездки: {trip.end_date}
+- Город назначения: {trip.city}
+- Тип поездки: {country_type} (заграничная / внутренняя)
+- С кем едет: {trip.people}
+- Транспорт: {trip.transport}
+""")
 
-        # Формируем промпт
-        prompt = CHECKLIST_PROMPT_TEMPLATE.format(
-            start_date=trip.start_date.strftime('%Y-%m-%d') if hasattr(trip.start_date,
-                                                                       'strftime') else trip.start_date,
-            end_date=trip.end_date.strftime('%Y-%m-%d') if hasattr(trip.end_date, 'strftime') else trip.end_date,
-            city=trip.city,
-            country_type=country_type,
-            people_count=people_count,
-            children_info=children_info,
-            transport=trip.transport,
-            season=season,
-            has_children=has_children
-        )
+        return response
 
-        gpt_client: YandexGPTClient = YandexGPTClient()
-        response = gpt_client.complete(prompt)
-
-        if gpt_client.validate_checklist_format(response):
-            return response["checklist"]
-        else:
-            print("Invalid checklist format from YandexGPT, using fallback")
-            return generate_fallback_checklist(trip)
 
     except Exception as e:
         print(f"GPT generation failed: {str(e)}")
@@ -284,10 +212,11 @@ def generate_tasks(user, trip_id):
         gpt_tasks = generate_gpt_checklist(trip)
 
         print(f"Received {len(gpt_tasks)} tasks from generator")
+        print(gpt_tasks)
 
         generated_tasks = []
 
-        for gpt_task in gpt_tasks:
+        for gpt_task in gpt_tasks['checklist']:
             # Проверяем, что gpt_task является словарем
             if not isinstance(gpt_task, dict):
                 print(f"Skipping invalid task (not a dict): {gpt_task}")
@@ -313,9 +242,11 @@ def generate_tasks(user, trip_id):
             db.session.add(new_task)
             generated_tasks.append({
                 'title': gpt_task['title'],
+                'description': gpt_task['description'],
                 'category': gpt_task['category'],
                 'scheduled_date': gpt_task['date_time'],
-                'importance': gpt_task['importance']
+                'importance': gpt_task['importance'],
+                'status': new_task.status
             })
 
         # Коммитим все созданные задачи
