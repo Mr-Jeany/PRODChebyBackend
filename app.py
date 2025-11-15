@@ -37,6 +37,10 @@ app.register_blueprint(swaggerui_blueprint, url_prefix=SWAGGER_URL)
 # Инициализация базы
 init_db(app)
 
+with app.app_context():
+    from data import seed_database
+    seed_database()
+
 if __name__ == '__main__':
     app.run(debug=DEBUG)
 

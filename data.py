@@ -1,22 +1,6 @@
-import sys
-import os
-from datetime import datetime, timedelta
+from sqlalchemy import true, false
 
-# Добавляем путь к проекту
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-from app import app
-from models import db, StaticTask
-
-
-def seed_database():
-    with app.app_context():
-        # Очищаем существующие данные (опционально)
-        # Task.query.delete()
-        # Trip.query.delete()
-
-        # Тестовые задачи
-        static_tasks = [
+STATIC_TASKS = [
             {
                 'category': 'base',
                 'title': 'Отель',
@@ -234,21 +218,21 @@ def seed_database():
             },
 
             {
-                'category': 'foreignCountry',
+                'category': true,
                 'title': 'Адаптеры и связь',
                 'description': 'Проверить тип розеток в стране назначения и купить переходник. Решить вопрос со связью (eSIM, роуминг, местная SIM-карта).',
                 'date_time': 80,
                 'importance': 'medium'
             },
             {
-                'category': 'foreignCountry',
+                'category': true,
                 'title': 'Медицинская страховка',
                 'description': 'Оформить полис медицинского страхования для выезжающих за рубеж с учетом планируемой активности (например, спорт).',
                 'date_time': 90,
                 'importance': 'high'
             },
             {
-                'category': 'foreignCountry',
+                'category': true,
                 'title': 'Загранпаспорт',
                 'description': 'Проверить срок действия загранпаспорта (обычно не менее 6 месяцев до конца поездки) и наличие билетов/других важных документов',
                 'date_time': 45,
@@ -256,40 +240,17 @@ def seed_database():
             },
 
             {
-                'category': 'notForeignCountry',
+                'category': false,
                 'title': 'Внутренний паспорт',
                 'description': 'Проверить наличие и состояние внутреннего паспорта гражданина РФ (актуально для поездок на поезде, заселения в отель).',
                 'date_time': 100,
                 'importance': 'high'
             },
             {
-                'category': 'notForeignCountry',
+                'category': false,
                 'title': 'Изучить локальные события',
                 'description': 'Проверить, не проходят ли в пункте назначения фестивали, праздники или ремонты дорог, которые могут повлиять на маршрут.',
                 'date_time': 50,
                 'importance': 'low'
             }
         ]
-
-        created_count = 0
-        for task_data in static_tasks:
-            # Проверяем нет ли уже такой задачи
-            existing = StaticTask.query.filter_by(
-                title=task_data['title'],
-                category=task_data['category']
-            ).first()
-
-            if not existing:
-                task = StaticTask(**task_data)
-                db.session.add(task)
-                created_count += 1
-                print(f"➕ Добавлена: {task_data['title']}")
-            else:
-                print(f"⏭️ Пропущена (уже есть): {task_data['title']}")
-
-        db.session.commit()
-        print(f"✅ Успешно создано {created_count} новых статических задач!")
-        print(f"📊 Всего в базе: {StaticTask.query.count()} задач")
-
-    if __name__ == '__main__':
-        seed_database()
