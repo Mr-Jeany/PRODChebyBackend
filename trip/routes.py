@@ -19,7 +19,7 @@ def get_trip(user, trip_id):
     print(trip)
     if not trip:
         return jsonify({'error': 'Trip not found'}), 404
-    if user.id == trip_id.user_id:
+    if user.id == trip.user_id:
         return jsonify(trip.to_dict())
     else:
         return jsonify({'error': 'You have no permission to view this trip'}), 403

@@ -1,6 +1,15 @@
 stages:
+  - test
   - build
   - deploy
+
+test-image:
+  stage: test
+  image: python:3.12
+  script:
+    - pip install -r requirements.txt
+    - pip install pytest
+    - pytest
 
 build-image:
   stage: build
