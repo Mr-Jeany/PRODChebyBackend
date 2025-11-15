@@ -8,7 +8,7 @@ from sqlalchemy import case
 from auth.helpers import require_auth
 from trip.routes import Trip, get_season
 import random
-
+from yandex_gpt import YandexGPTClient
 from models import db, Task, StaticTask
 
 task_bp = Blueprint('task', __name__, url_prefix='/api/task')
@@ -88,7 +88,7 @@ def get_task(user, task_id):
 
 @task_bp.route('/', methods=['POST'])
 @require_auth
-def create_task():
+def create_task(user):
     data = request.get_json()
 
     required_fields = ['trip_id', 'category', 'title', 'description', 'date_time', 'importance', 'status']
@@ -117,6 +117,159 @@ def create_task():
     }), 201
 
 
+def generate_gpt_checklist(trip: Trip) -> List[Dict]:
+    """
+    Генерирует чеклист через YandexGPT или использует fallback
+    """
+    try:
+        # Подготовка данных для промпта
+        has_children = trip.company == 'family'
+        children_info = "с детьми" if has_children else "без детей"
+        country_type = "заграничная" if trip.foreign_country else "внутренняя"
+        people_count = 1 if trip.company == 'solo' else (2 if trip.company == 'couple' else 4)
+
+        # Безопасное получение сезона
+        if hasattr(trip.start_date, 'strftime'):
+            season = get_season(trip.start_date.strftime('%Y-%m-%d'))
+        else:
+            season = get_season(trip.start_date)
+
+        # Формируем промпт
+        prompt = CHECKLIST_PROMPT_TEMPLATE.format(
+            start_date=trip.start_date.strftime('%Y-%m-%d') if hasattr(trip.start_date,
+                                                                       'strftime') else trip.start_date,
+            end_date=trip.end_date.strftime('%Y-%m-%d') if hasattr(trip.end_date, 'strftime') else trip.end_date,
+            city=trip.city,
+            country_type=country_type,
+            people_count=people_count,
+            children_info=children_info,
+            transport=trip.transport,
+            season=season,
+            has_children=has_children
+        )
+
+        gpt_client: YandexGPTClient = YandexGPTClient()
+        response = gpt_client.complete(prompt)
+
+        if gpt_client.validate_checklist_format(response):
+            return response["checklist"]
+        else:
+            print("Invalid checklist format from YandexGPT, using fallback")
+            return generate_fallback_checklist(trip)
+
+    except Exception as e:
+        print(f"GPT generation failed: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        # Используем fallback в случае ошибки
+        return generate_fallback_checklist(trip)
+
+def generate_fallback_checklist(trip: Trip) -> List[Dict]:
+    """Резервный чеклист если YandexGPT недоступен"""
+    try:
+        base_tasks = []
+
+        # Безопасное преобразование дат
+        if hasattr(trip.start_date, 'strftime'):
+            start_date = trip.start_date
+        else:
+            start_date = datetime.strptime(trip.start_date, '%Y-%m-%d')
+
+        today = datetime.now()
+
+        # Базовые задачи для всех поездок
+        base_tasks.extend([
+            {
+                "category": "documents",
+                "title": "Проверить документы",
+                "description": "Убедиться в наличии и действительности всех необходимых документов",
+                "date_time": (today + timedelta(days=1)).strftime('%Y-%m-%d'),
+                "importance": "high"
+            },
+            {
+                "category": "booking",
+                "title": "Онлайн-регистрация",
+                "description": "Пройти онлайн-регистрацию на рейс/поезд",
+                "date_time": (start_date - timedelta(days=1)).strftime('%Y-%m-%d'),
+                "importance": "high"
+            },
+            {
+                "category": "base",
+                "title": "Собрать вещи",
+                "description": "Подготовить основную сумку или чемодан",
+                "date_time": (start_date - timedelta(days=2)).strftime('%Y-%m-%d'),
+                "importance": "medium"
+            }
+        ])
+
+        # Задачи для заграничных поездок
+        if trip.foreign_country:
+            base_tasks.extend([
+                {
+                    "category": "communication",
+                    "title": "Настроить связь за границей",
+                    "description": "Активировать роуминг или купить eSIM для интернета",
+                    "date_time": (today + timedelta(days=3)).strftime('%Y-%m-%d'),
+                    "importance": "medium"
+                },
+                {
+                    "category": "documents",
+                    "title": "Проверить визы",
+                    "description": "Убедиться в наличии действующих виз для всех участников",
+                    "date_time": (today + timedelta(days=2)).strftime('%Y-%m-%d'),
+                    "importance": "high"
+                }
+            ])
+
+        # Задачи если есть дети
+        if trip.people == 'family':
+            base_tasks.append({
+                "category": "children",
+                "title": "Детские принадлежности",
+                "description": "Собрать детские вещи, лекарства и развлечения для поездки",
+                "date_time": (start_date - timedelta(days=3)).strftime('%Y-%m-%d'),
+                "importance": "medium"
+            })
+
+        # Сезонные задачи
+        season = get_season(trip.start_date)
+        if season == "summer":
+            base_tasks.append({
+                "category": "clothing",
+                "title": "Защита от солнца",
+                "description": "Подготовить SPF крем, головные уборы и солнцезащитные очки",
+                "date_time": (start_date - timedelta(days=3)).strftime('%Y-%m-%d'),
+                "importance": "medium"
+            })
+        elif season == "winter":
+            base_tasks.append({
+                "category": "clothing",
+                "title": "Теплая одежда",
+                "description": "Подготовить термобелье, теплую одежду и аксессуары",
+                "date_time": (start_date - timedelta(days=3)).strftime('%Y-%m-%d'),
+                "importance": "medium"
+            })
+
+        # Транспортные задачи
+        if trip.transport == 'plane':
+            base_tasks.append({
+                "category": "base",
+                "title": "Подготовить ручную кладь",
+                "description": "Собрать вещи, которые понадобятся во время полета",
+                "date_time": (start_date - timedelta(days=1)).strftime('%Y-%m-%d'),
+                "importance": "medium"
+            })
+
+        print(f"Generated {len(base_tasks)} fallback tasks")
+        return base_tasks
+
+    except Exception as e:
+        print(f"Error in fallback checklist: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return []  # Возвращаем пустой список вместо ошибки
+
+
 @task_bp.route('/trip/<int:trip_id>/generate', methods=['POST'])
 @require_auth
 def generate_tasks(user, trip_id):
@@ -125,28 +278,30 @@ def generate_tasks(user, trip_id):
         if not trip:
             return jsonify({'error': 'Trip not found or access denied'}), 404
 
-        # Получаем параметры поездки для фильтрации
-        trip_params = {
-            'transport': trip.transport,  # 'plane', 'car', 'train', 'bus'
-            'company': trip.company,  # 'solo', 'family', 'friends', 'couple'
-            'season': trip.season,  # 'winter', 'spring', 'summer', 'autumn'
-            'foreign_country': trip.foreign_country,  # 'abroad', 'domestic'
-            'start_date': trip.start_date,
-            'end_date': trip.end_date
-        }
+        print(f"Generating tasks for trip: {trip.id}, user: {user.id}")
 
-        # Вычисляем общую длительность поездки в днях
-        trip_duration = (trip.end_date - trip.start_date).days
-        if trip_duration <= 0:
-            return jsonify({'error': 'Invalid trip dates'}), 400
-
-        # Генерируем задачи через YandexGPT
+        # Генерируем задачи
         gpt_tasks = generate_gpt_checklist(trip)
+
+        print(f"Received {len(gpt_tasks)} tasks from generator")
 
         generated_tasks = []
         skipped_tasks = 0
 
         for gpt_task in gpt_tasks:
+            # Проверяем, что gpt_task является словарем
+            if not isinstance(gpt_task, dict):
+                print(f"Skipping invalid task (not a dict): {gpt_task}")
+                skipped_tasks += 1
+                continue
+
+            # Проверяем обязательные поля
+            required_fields = ['title', 'category', 'description', 'date_time', 'importance']
+            if not all(field in gpt_task for field in required_fields):
+                print(f"Skipping task with missing fields: {gpt_task}")
+                skipped_tasks += 1
+                continue
+
             # Проверяем, не существует ли уже такая задача для этой поездки
             existing_task = Task.query.filter_by(
                 trip_id=trip_id,
@@ -155,6 +310,7 @@ def generate_tasks(user, trip_id):
             ).first()
 
             if existing_task:
+                print(f"Skipping duplicate task: {gpt_task['title']}")
                 skipped_tasks += 1
                 continue
 
@@ -185,236 +341,15 @@ def generate_tasks(user, trip_id):
             'generated_tasks': generated_tasks,
             'skipped_duplicates': skipped_tasks,
             'total_created': len(generated_tasks),
-            'trip_duration_days': trip_duration
+            'trip_duration_days': (trip.end_date - trip.start_date).days
         }), 201
 
     except Exception as e:
         db.session.rollback()
-        print(traceback.format_exc())
+        print(f"Task generation failed: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({'error': f'Task generation failed: {str(e)}'}), 500
-
-
-def generate_gpt_checklist(trip: Trip) -> List[Dict]:
-    """
-    Генерирует чеклист через YandexGPT или использует fallback
-    """
-    try:
-        # Подготовка данных для промпта
-        has_children = trip.company == 'family'
-        children_info = "с детьми" if has_children else "без детей"
-        country_type = "заграничная" if trip.foreign_country else "внутренняя"
-        people_count = 1 if trip.company == 'solo' else (2 if trip.company == 'couple' else 4)
-        season = get_season(trip.start_date.strftime('%Y-%m-%d'))
-
-        # Формируем промпт
-        prompt = CHECKLIST_PROMPT_TEMPLATE.format(
-            start_date=trip.start_date.strftime('%Y-%m-%d'),
-            end_date=trip.end_date.strftime('%Y-%m-%d'),
-            city=trip.city,
-            country_type=country_type,
-            people_count=people_count,
-            children_info=children_info,
-            transport=trip.transport,
-            season=season,
-            has_children=has_children
-        )
-
-        # Здесь будет вызов YandexGPT
-        # gpt_client = YandexGPTClient()
-        # response = gpt_client.complete(prompt)
-        # return response["checklist"]
-
-        # ЗАГЛУШКА - в реальности здесь будет ответ от YandexGPT
-        return generate_fallback_checklist(trip)
-
-    except Exception as e:
-        print(f"GPT generation failed: {str(e)}")
-        return generate_fallback_checklist(trip)
-
-
-def generate_fallback_checklist(trip: Trip) -> List[Dict]:
-    """Резервный чеклист если YandexGPT недоступен"""
-    base_tasks = []
-    start_date = trip.start_date
-    today = datetime.now().date()
-
-    # Базовые задачи для всех поездок
-    base_tasks.extend([
-        {
-            "category": "documents",
-            "title": "Проверить документы",
-            "description": "Убедиться в наличии и действительности всех необходимых документов",
-            "date_time": (today + timedelta(days=1)).strftime('%Y-%m-%d'),
-            "importance": "high"
-        },
-        {
-            "category": "booking",
-            "title": "Онлайн-регистрация",
-            "description": "Пройти онлайн-регистрацию на рейс/поезд",
-            "date_time": (start_date - timedelta(days=1)).strftime('%Y-%m-%d'),
-            "importance": "high"
-        },
-        {
-            "category": "base",
-            "title": "Собрать вещи",
-            "description": "Подготовить основную сумку или чемодан",
-            "date_time": (start_date - timedelta(days=2)).strftime('%Y-%m-%d'),
-            "importance": "medium"
-        }
-    ])
-
-    # Задачи для заграничных поездок
-    if trip.foreign_country:
-        base_tasks.extend([
-            {
-                "category": "communication",
-                "title": "Настроить связь за границей",
-                "description": "Активировать роуминг или купить eSIM для интернета",
-                "date_time": (today + timedelta(days=3)).strftime('%Y-%m-%d'),
-                "importance": "medium"
-            },
-            {
-                "category": "documents",
-                "title": "Проверить визы",
-                "description": "Убедиться в наличии действующих виз для всех участников",
-                "date_time": (today + timedelta(days=2)).strftime('%Y-%m-%d'),
-                "importance": "high"
-            }
-        ])
-
-    # Задачи если есть дети
-    if trip.company == 'family':
-        base_tasks.append({
-            "category": "children",
-            "title": "Детские принадлежности",
-            "description": "Собрать детские вещи, лекарства и развлечения для поездки",
-            "date_time": (start_date - timedelta(days=3)).strftime('%Y-%m-%d'),
-            "importance": "medium"
-        })
-
-    # Сезонные задачи
-    season = get_season(trip.start_date.strftime('%Y-%m-%d'))
-    if season == "summer":
-        base_tasks.append({
-            "category": "clothing",
-            "title": "Защита от солнца",
-            "description": "Подготовить SPF крем, головные уборы и солнцезащитные очки",
-            "date_time": (start_date - timedelta(days=3)).strftime('%Y-%m-%d'),
-            "importance": "medium"
-        })
-    elif season == "winter":
-        base_tasks.append({
-            "category": "clothing",
-            "title": "Теплая одежда",
-            "description": "Подготовить термобелье, теплую одежду и аксессуары",
-            "date_time": (start_date - timedelta(days=3)).strftime('%Y-%m-%d'),
-            "importance": "medium"
-        })
-
-    # Транспортные задачи
-    if trip.transport == 'plane':
-        base_tasks.append({
-            "category": "base",
-            "title": "Подготовить ручную кладь",
-            "description": "Собрать вещи, которые понадобятся во время полета",
-            "date_time": (start_date - timedelta(days=1)).strftime('%Y-%m-%d'),
-            "importance": "medium"
-        })
-
-    return base_tasks
-
-
-@task_bp.route('/trip/<int:trip_id>/generate-static', methods=['POST'])
-@require_auth
-def generate_static_tasks(user, trip_id):
-    """
-    Альтернативный метод генерации задач из статических шаблонов
-    """
-    try:
-        trip = Trip.query.filter_by(id=trip_id, user_id=user.id).first()
-        if not trip:
-            return jsonify({'error': 'Trip not found or access denied'}), 404
-
-        trip_params = {
-            'transport': trip.transport,
-            'company': trip.company,
-            'season': trip.season,
-            'foreign_country': trip.foreign_country,
-            'start_date': trip.start_date,
-            'end_date': trip.end_date
-        }
-
-        trip_duration = (trip.end_date - trip.start_date).days
-        if trip_duration <= 0:
-            return jsonify({'error': 'Invalid trip dates'}), 400
-
-        base_query = StaticTask.query
-
-        category_filters = [
-            'base',
-            trip_params['transport'],
-            trip_params['company'],
-            trip_params['season'],
-            'abroad' if trip_params['foreign_country'] else 'domestic'
-        ]
-
-        static_tasks = base_query.filter(StaticTask.category.in_(category_filters)).all()
-
-        if not static_tasks:
-            return jsonify({'error': 'No template tasks found for this trip type'}), 404
-
-        generated_tasks = []
-        skipped_tasks = 0
-
-        for static_task in static_tasks:
-            existing_task = Task.query.filter_by(
-                trip_id=trip_id,
-                title=static_task.title,
-                category=static_task.category
-            ).first()
-
-            if existing_task:
-                skipped_tasks += 1
-                continue
-
-            task_date = calculate_task_date(
-                static_task.date_time,
-                trip_params['start_date'],
-                trip_duration
-            )
-
-            new_task = Task(
-                trip_id=trip_id,
-                category=static_task.category,
-                title=static_task.title,
-                description=static_task.description,
-                date_time=task_date,
-                importance=static_task.importance,
-                status='pending'
-            )
-
-            db.session.add(new_task)
-            generated_tasks.append({
-                'title': static_task.title,
-                'category': static_task.category,
-                'scheduled_date': task_date.strftime('%Y-%m-%d'),
-                'importance': static_task.importance
-            })
-
-        db.session.commit()
-
-        return jsonify({
-            'message': f'Successfully generated {len(generated_tasks)} static tasks',
-            'generated_tasks': generated_tasks,
-            'skipped_duplicates': skipped_tasks,
-            'total_created': len(generated_tasks)
-        }), 201
-
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({'error': f'Static task generation failed: {str(e)}'}), 500
-
-
 def calculate_task_date(percentage: int, start_date: datetime, trip_duration: int) -> datetime:
     preparation_period = 14
     preparation_start = start_date - timedelta(days=preparation_period)
