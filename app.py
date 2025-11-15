@@ -40,4 +40,4 @@ init_db(app)
 if __name__ == '__main__':
     app.run(debug=DEBUG)
 
-#Vo vsem vinovat Gojo SAtpru
+#Vo vsem vinovat Gojo Satoru
