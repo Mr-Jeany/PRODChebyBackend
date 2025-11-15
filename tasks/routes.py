@@ -64,36 +64,6 @@ def create_task():
     }), 201
 
 
-@task_bp.route('/<int:task_id>/status', methods=['PUT'])
-@require_auth
-def update_task_status(user, task_id):
-    data = request.get_json()
-
-    if not data or 'status' not in data:
-        return jsonify({'error': 'Missing status field'}), 400
-
-    new_status = data['status']
-
-    if new_status not in TASK_STATUSES:
-        return jsonify({
-            'error': 'Invalid status',
-            'available_statuses': list(TASK_STATUSES.keys())
-        }), 400
-
-    task = Task.query.get(task_id)
-    if not task:
-        return jsonify({'error': 'Task not found'}), 404
-
-    if user.id != task.trip.user.id:
-        return jsonify({'error': 'You have no permission to update this task'}), 403
-
-    db.session.commit()
-
-    return jsonify({
-        'message': f'Статус задачи обновлен на "{TASK_STATUSES[new_status]}"',
-        'task': task.to_dict()
-    })
-
 @task_bp.route('/<int:task_id>/complete', methods=['PUT'])
 @require_auth
 def complete_task(user, task_id):

@@ -392,6 +392,116 @@ paths:
                   error:
                     type: string
                     example: "Missing required field: category"
+  /api/task/{task_id}/postpone:
+    put:
+      summary: Отложить задачу
+      description: Обновляет статус задачи на "postponed". При наличии new_date_time переносит дату.
+      tags:
+        - Task
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 12
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                new_date_time:
+                  type: string
+                  description: Новая дата выполнения в ISO-формате
+                  example: "2025-02-21T14:30:00"
+      responses:
+        '200':
+          description: Задача успешно отложена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Задача отложена"
+                  task:
+                    type: object
+                    description: Полное описание задачи
+        '403':
+          description: Нет прав на изменение задачи
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "You have no permission to update this task"
+        '404':
+          description: Задача не найдена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Task not found"
+
+  /api/task/{task_id}/irrelevant:
+    put:
+      summary: Пометить задачу как неактуальную
+      description: Меняет статус задачи на "irrelevant".
+      tags:
+        - Task
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 12
+      responses:
+        '200':
+          description: Задача успешно обновлена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Задача отмечена как неактуальная"
+                  task:
+                    type: object
+                    description: Полное описание задачи
+        '403':
+          description: Нет прав на изменение задачи
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "You have no permission to update this task"
+        '404':
+          description: Задача не найдена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Task not found"
 
 components:
   securitySchemes:
