@@ -67,7 +67,8 @@ deploy-image:
     - echo $CONTAINER_NAME
     - ssh $SSH_ADDRESS "docker rm -f mainback || true"
 
-    - ssh $SSH_ADDRESS "docker run --name mainback -d -p 8080:8080 $OPT_DOCKER $DOCKER_IMAGE_TO_RUN"
+    # Run container with PostgreSQL environment variables
+    - ssh $SSH_ADDRESS "docker run --name mainback --network prodnetwork -d -p 8080:8080 -e DB_HOST=\"\${DB_HOST:-prod-postgres}\" -e DB_NAME=\"\${DB_NAME:-proddb}\" -e DB_USER=\"\${DB_USER:-admin}\" -e DB_PASSWORD=\"\${DB_PASSWORD:-admin}\" -e DB_PORT=\"\${DB_PORT:-5432}\" -e SECRET_KEY=\"\${SECRET_KEY}\" $OPT_DOCKER $DOCKER_IMAGE_TO_RUN"
 
     # Optional cleanup
     - ssh $SSH_ADDRESS "docker image prune -f || true"
