@@ -3,9 +3,9 @@ import requests
 
 class YandexGPTClient:
     def __init__(self):
-        self.api_key = "ajed63kh7lk99e5h5u9t"
+        self.api_key = "AQVNzTDpE9aJS4sS-T2TOa2txKCSE6nXsip3jxO3"  # <-- API KEY
         self.folder_id = "b1grlh2bqatdjmcl9tt0"
-        self.url = ""
+        self.url = "https://llm.api.cloud.yandex.net/foundationModels/v1/completion"
 
     def complete(self, prompt):
         headers = {
@@ -14,7 +14,7 @@ class YandexGPTClient:
         }
 
         data = {
-            "modelUri": f"gpt://{self.folder_id}/yandexgpt-latest",
+            "modelUri": f"gpt://{self.folder_id}/yandexgpt/latest",
             "completionOptions": {
                 "stream": False,
                 "temperature": 0.3,
