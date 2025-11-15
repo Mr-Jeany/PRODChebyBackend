@@ -1,7 +1,7 @@
 import traceback
 
 from flask import Flask, request, jsonify, Blueprint
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Any
 from auth.helpers import require_auth
 from trip.routes import Trip
@@ -123,4 +123,85 @@ def irrelevant_task(user, task_id):
     return jsonify({
         'message': 'Задача отмечена как неактуальная',
         'task': task.to_dict()
+    })
+
+# ОСНОВНОЙ ЭНДПОИНТ - ВСЕГДА РАБОТАЕТ С КОНКРЕТНОЙ ПОЕЗДКОЙ
+@task_bp.route('/trip/<int:trip_id>', methods=['GET'])
+@require_auth
+def get_tasks(user, trip_id):
+    """
+    Получить задачи КОНКРЕТНОЙ поездки с дополнительной фильтрацией
+    Всегда работает в контексте одной поездки - никакой каши!
+    """
+    # Сначала проверяем права на поездку
+    trip = Trip.query.filter_by(id=trip_id, user_id=user.id).first()
+    if not trip:
+        return jsonify({'error': 'Trip not found or access denied'}), 404
+
+    # Параметры фильтрации
+    status_filter = request.args.get('status')
+    date_filter = request.args.get('date')  # 'today', 'week', 'overdue'
+    importance_filter = request.args.get('importance')
+
+    # Базовый запрос - ВСЕГДА только для этой поездки
+    base_query = Task.query.filter_by(trip_id=trip_id)
+
+    # ПРИМЕНЯЕМ ДОПОЛНИТЕЛЬНЫЕ ФИЛЬТРЫ
+    if status_filter:
+        base_query = base_query.filter_by(status=status_filter)
+
+    if importance_filter:
+        base_query = base_query.filter_by(importance=importance_filter)
+
+    # ФИЛЬТРАЦИЯ ПО ДАТЕ
+    today = datetime.utcnow().date()
+
+    if date_filter == 'today':
+        base_query = base_query.filter(db.func.date(Task.date_time) == today)
+    elif date_filter == 'week':
+        week_end = today + timedelta(days=7)
+        base_query = base_query.filter(
+            db.func.date(Task.date_time) >= today,
+            db.func.date(Task.date_time) <= week_end
+        )
+    elif date_filter == 'overdue':
+        base_query = base_query.filter(db.func.date(Task.date_time) < today)
+
+    # СОРТИРОВКА
+    tasks = base_query.order_by(
+        Task.importance.desc(),  # Сначала важные
+        # Task.date_time.asc(),  # Затем по дате
+        # Task.created_at.asc()  # И по времени создания
+    ).all()
+
+    # Статистика по задачам этой поездки
+    all_trip_tasks = Task.query.filter_by(trip_id=trip_id).all()
+    stats = {
+        'total': len(all_trip_tasks),
+        'completed': len([t for t in all_trip_tasks if t.status == 'completed']),
+        'pending': len([t for t in all_trip_tasks if t.status == 'pending']),
+        'postponed': len([t for t in all_trip_tasks if t.status == 'postponed']),
+        'irrelevant': len([t for t in all_trip_tasks if t.status == 'irrelevant']),
+    }
+
+    if stats['total'] > 0:
+        stats['completion_rate'] = round((stats['completed'] / stats['total']) * 100, 1)
+    else:
+        stats['completion_rate'] = 0
+
+    return jsonify({
+        'trip': {
+            'id': trip.id,
+            'city': trip.city,
+            'start_date': trip.start_date,
+            'end_date': trip.end_date
+        },
+        'tasks': [task.to_dict() for task in tasks],
+        'stats': stats,
+        'filters': {
+            'status': status_filter,
+            'date': date_filter,
+            'importance': importance_filter,
+            'total_filtered': len(tasks)
+        }
     })
