@@ -11,9 +11,10 @@ from ttt.routes import ttt_bp
 from trip.routes import trip_bp
 from tasks.routes import task_bp
 from flask_swagger_ui import get_swaggerui_blueprint
+from flask_cors import CORS
 
 app = Flask(__name__)
-
+CORS(app, supports_credentials=True, resources={r"/*": {"origins": "*"}})
 
 SWAGGER_URL = '/apidocs'
 API_URL = '/static/swagger.yaml'

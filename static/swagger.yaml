@@ -502,6 +502,55 @@ paths:
                   error:
                     type: string
                     example: "Task not found"
+  /api/task/{task_id}/complete:
+    put:
+      summary: Отметить задачу как выполненную
+      description: Меняет статус задачи на "completed", если пользователь является владельцем поездки.
+      tags:
+        - Task
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: task_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 12
+      responses:
+        '200':
+          description: Задача успешно отмечена как выполненная
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Задача отмечена как выполненная"
+                  task:
+                    type: object
+                    description: Полное описание задачи
+        '403':
+          description: Нет прав на изменение задачи
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "You have no permission to update this task"
+        '404':
+          description: Задача не найдена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Task not found"
 
 components:
   securitySchemes:
