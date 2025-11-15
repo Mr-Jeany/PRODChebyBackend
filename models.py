@@ -26,7 +26,7 @@ class Trip(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     start_date = db.Column(db.String(10), nullable=False)
     end_date = db.Column(db.String(10), nullable=False)
-    foreign_country = db.Column(db.Boolean, nullable=False)
+    foreign_country = db.Column(db.String(10), nullable=False)
     city = db.Column(db.String(50), nullable=False)
     people = db.Column(db.String(20), nullable=False)
     transport = db.Column(db.String(20), nullable=False)
@@ -69,4 +69,22 @@ class Task(db.Model):
             'date_time': self.date_time.isoformat() if self.date_time else None,
             'importance': self.importance,
             'status': self.status
+        }
+
+class StaticTask(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    category = db.Column(db.String(15), nullable=False)
+    title = db.Column(db.String(15), nullable=False)
+    description = db.Column(db.String(50), nullable=False)
+    date_time = db.Column(db.Integer, nullable=False)
+    importance = db.Column(db.String(10), nullable=False)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'category': self.category,
+            'title': self.title,
+            'description': self.description,
+            'date_time': self.date_time.isoformat() if self.date_time else None,
+            'importance': self.importance
         }
