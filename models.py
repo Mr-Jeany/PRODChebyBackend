@@ -50,8 +50,8 @@ class Trip(db.Model):
 class Task(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     trip_id = db.Column(db.Integer, db.ForeignKey('trip.id'), nullable=False)
-    category = db.Column(db.String(15), nullable=False)
-    title = db.Column(db.String(15), nullable=False)
+    category = db.Column(db.String(50), nullable=False)
+    title = db.Column(db.String(30), nullable=False)
     description = db.Column(db.String(50), nullable=False)
     date_time = db.Column(db.DateTime, nullable=False)
     importance = db.Column(db.String(10), nullable=False)
@@ -73,8 +73,8 @@ class Task(db.Model):
 
 class StaticTask(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    category = db.Column(db.String(15), nullable=False)
-    title = db.Column(db.String(15), nullable=False)
+    category = db.Column(db.String(50), nullable=False)
+    title = db.Column(db.String(30), nullable=False)
     description = db.Column(db.String(50), nullable=False)
     date_time = db.Column(db.Integer, nullable=False)
     importance = db.Column(db.String(10), nullable=False)
