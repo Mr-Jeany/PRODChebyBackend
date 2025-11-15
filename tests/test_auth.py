@@ -3,17 +3,18 @@ from app import app, db
 from models import User, UserToken
 from werkzeug.security import generate_password_hash
 
+
 @pytest.fixture
 def client():
-    # Тестовый клиент Flask
-    app.config['TESTING'] = True
-    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'  # in-memory база
+    # Переключаем на тестовую конфигурацию
+    app.config.from_object('config.TestingConfig')
+
     with app.test_client() as client:
         with app.app_context():
-            db.create_all()  # создаём таблицы заново для тестов
+            db.create_all()
         yield client
         with app.app_context():
-            db.drop_all()  # очищаем после тестов
+            db.drop_all()
 
 def test_register_and_login(client):
     # ---------- Регистрация ----------
