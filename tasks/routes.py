@@ -50,7 +50,7 @@ def create_task(user):
         category=data.get('category'),
         title=data.get('title'),
         description=data.get('description'),
-        date_time=data.get('date_time'),
+        date_time=datetime.fromisoformat(data.get('date_time')),
         importance=data.get('importance'),
         status=data.get('status')
     )
@@ -426,4 +426,23 @@ def get_tasks(user, trip_id):
             'importance': importance_filter,
             'total_filtered': len(tasks)
         }
+    })
+
+@task_bp.route('/<int:task_id>', methods=['DELETE'])
+@require_auth
+def delete_task(user, task_id):
+    task = Task.query.get(task_id)
+    if not task:
+        return jsonify({'error': 'Task not found'}), 404
+
+    # Проверка прав
+    if user.id != task.trip.user.id:
+        return jsonify({'error': 'You have no permission to delete this task'}), 403
+
+    db.session.delete(task)
+    db.session.commit()
+
+    return jsonify({
+        'message': 'Задача успешно удалена',
+        'task_id': task_id
     })

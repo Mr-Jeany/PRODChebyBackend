@@ -274,3 +274,22 @@ def generate_checklist(trip_data):
         base_tasks.append({"task": "Собрать развлечения для детей в дорогу", "due_date": trip_data['start_date']})
 
     return base_tasks
+
+@trip_bp.route('/<int:trip_id>', methods=['DELETE'])
+@require_auth
+def delete_task(user, trip_id):
+    trip = Trip.query.get(trip_id)
+    if not trip:
+        return jsonify({'error': 'trip not found'}), 404
+
+    # Проверка прав
+    if user.id != trip.user.id:
+        return jsonify({'error': 'You have no permission to delete this trip'}), 403
+
+    db.session.delete(trip)
+    db.session.commit()
+
+    return jsonify({
+        'message': 'Поездка успешно удалена',
+        'task_id': trip_id
+    })
