@@ -128,7 +128,7 @@ def postpone_task(user, task_id):
     task.status = 'postponed'
 
     if data and 'new_date_time' in data:
-        task.date_time = data['new_date_time']
+        task.date_time = datetime.fromisoformat(data['new_date_time'])
 
     db.session.commit()
 
