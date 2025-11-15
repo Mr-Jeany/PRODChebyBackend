@@ -5,7 +5,7 @@ class YandexGPTClient:
     def __init__(self):
         self.api_key = "ajed63kh7lk99e5h5u9t"
         self.folder_id = "b1grlh2bqatdjmcl9tt0"
-        self.url = "https://llm.api.cloud.yandex.net/foundationModels/v1/completion"
+        self.url = ""
 
     def complete(self, prompt):
         headers = {

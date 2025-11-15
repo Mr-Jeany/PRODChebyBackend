@@ -123,10 +123,10 @@ def generate_gpt_checklist(trip: Trip) -> List[Dict]:
     """
     try:
         # Подготовка данных для промпта
-        has_children = trip.company == 'family'
+        has_children = trip.people == 'family'
         children_info = "с детьми" if has_children else "без детей"
         country_type = "заграничная" if trip.foreign_country else "внутренняя"
-        people_count = 1 if trip.company == 'solo' else (2 if trip.company == 'couple' else 4)
+        people_count = 1 if trip.people == 'alone' else (2 if trip.people == 'partner' else 4)
 
         # Безопасное получение сезона
         if hasattr(trip.start_date, 'strftime'):
@@ -286,32 +286,17 @@ def generate_tasks(user, trip_id):
         print(f"Received {len(gpt_tasks)} tasks from generator")
 
         generated_tasks = []
-        skipped_tasks = 0
 
         for gpt_task in gpt_tasks:
             # Проверяем, что gpt_task является словарем
             if not isinstance(gpt_task, dict):
                 print(f"Skipping invalid task (not a dict): {gpt_task}")
-                skipped_tasks += 1
                 continue
 
             # Проверяем обязательные поля
             required_fields = ['title', 'category', 'description', 'date_time', 'importance']
             if not all(field in gpt_task for field in required_fields):
                 print(f"Skipping task with missing fields: {gpt_task}")
-                skipped_tasks += 1
-                continue
-
-            # Проверяем, не существует ли уже такая задача для этой поездки
-            existing_task = Task.query.filter_by(
-                trip_id=trip_id,
-                title=gpt_task['title'],
-                category=gpt_task['category']
-            ).first()
-
-            if existing_task:
-                print(f"Skipping duplicate task: {gpt_task['title']}")
-                skipped_tasks += 1
                 continue
 
             # Создаем задачу для поездки
@@ -336,12 +321,26 @@ def generate_tasks(user, trip_id):
         # Коммитим все созданные задачи
         db.session.commit()
 
+        def safe_date_conversion(date_obj):
+            """Безопасно преобразует дату в datetime объект"""
+            if isinstance(date_obj, datetime):
+                return date_obj
+            elif isinstance(date_obj, str):
+                try:
+                    return datetime.strptime(date_obj, '%Y-%m-%d')
+                except ValueError:
+                    return datetime.fromisoformat(date_obj)
+            else:
+                raise ValueError(f"Unsupported date type: {type(date_obj)}")
+
+        end_date = safe_date_conversion(trip.end_date)
+        start_date = safe_date_conversion(trip.start_date)
+
         return jsonify({
             'message': f'Successfully generated {len(generated_tasks)} tasks',
             'generated_tasks': generated_tasks,
-            'skipped_duplicates': skipped_tasks,
             'total_created': len(generated_tasks),
-            'trip_duration_days': (trip.end_date - trip.start_date).days
+            'trip_duration_days': (end_date - start_date).days
         }), 201
 
     except Exception as e:
