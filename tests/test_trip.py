@@ -9,7 +9,8 @@ import datetime
 @pytest.fixture
 def client():
     # Переключаем на тестовую конфигурацию
-    app.config.from_object('config.TestingConfig')
+    app.config['TESTING'] = True
+    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
 
     with app.test_client() as client:
         with app.app_context():
