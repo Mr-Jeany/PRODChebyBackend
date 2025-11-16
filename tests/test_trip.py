@@ -3,14 +3,14 @@ from app import app, db
 from models import User, UserToken, Trip
 from werkzeug.security import generate_password_hash
 from auth.helpers import generate_token
-import datetime
+from datetime import datetime, timedelta
 
 
 @pytest.fixture
 def client():
-    # Переключаем на тестовую конфигурацию
-    app.config['TESTING'] = True
-    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
+    """Изолированное тестовое приложение."""
+    app.config["TESTING"] = True
+    app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///:memory:"
 
     with app.test_client() as client:
         with app.app_context():
@@ -21,7 +21,7 @@ def client():
 
 
 def create_user_and_token(name="Alice", phone="79991234567", password="password123"):
-    """Создаёт пользователя + токен, возвращает (user, token)."""
+    """Создаёт пользователя + валидный токен."""
     user = User(
         name=name,
         phone=phone,
@@ -33,7 +33,7 @@ def create_user_and_token(name="Alice", phone="79991234567", password="password1
     token = UserToken(
         user_id=user.id,
         token=generate_token(),
-        expires_at=datetime.datetime.utcnow() + datetime.timedelta(hours=1)
+        expires_at=datetime.utcnow() + timedelta(hours=1)
     )
     db.session.add(token)
     db.session.commit()
@@ -46,7 +46,7 @@ def auth_header(token):
 
 
 # ---------------------------------------------------------
-#                TEST: CREATE TRIP
+# TEST: CREATE TRIP
 # ---------------------------------------------------------
 
 def test_create_trip(client):
@@ -58,18 +58,19 @@ def test_create_trip(client):
         "endDate": "2024-01-10",
         "foreignCountry": False,
         "city": "Moscow",
-        "people": 2,
+        "people": "2",
         "transport": "car"
     }, headers=auth_header(token))
 
     data = response.get_json()
+
     assert response.status_code == 201
     assert "trip_id" in data
     assert data["message"] == "Анкета поездки успешно создана"
 
 
 # ---------------------------------------------------------
-#        TEST: GET TRIP SUCCESS (OWNER ACCESS)
+# TEST: GET TRIP SUCCESS
 # ---------------------------------------------------------
 
 def test_get_trip_success(client):
@@ -82,7 +83,7 @@ def test_get_trip_success(client):
             end_date="2024-01-10",
             foreign_country=False,
             city="Moscow",
-            people=2,
+            people="2",
             transport="car"
         )
         db.session.add(trip)
@@ -95,36 +96,31 @@ def test_get_trip_success(client):
 
     assert response.status_code == 200
     assert data["city"] == "Moscow"
-    assert int(data["people"]) == 2
+    assert data["people"] == "2"
 
 
 # ---------------------------------------------------------
-#      TEST: GET TRIP — ACCESS DENIED FOR OTHER USER
+# TEST: GET TRIP — FORBIDDEN
 # ---------------------------------------------------------
 
 def test_get_trip_forbidden_for_other_user(client):
     with app.app_context():
-        # user1 + token
-        user1, token1 = create_user_and_token("Alice", "+70001111111", "pass1")
+        user1, token1 = create_user_and_token("Alice", "70001111111")
+        user2, token2 = create_user_and_token("Bob", "70002222222")
 
-        # user2 + token
-        user2, token2 = create_user_and_token("Bob", "+70002222222", "pass2")
-
-        # trip(user1)
         trip = Trip(
             user_id=user1.id,
             start_date="2024-02-01",
             end_date="2024-02-05",
             foreign_country=True,
             city="Berlin",
-            people=1,
+            people="1",
             transport="plane"
         )
         db.session.add(trip)
         db.session.commit()
         trip_id = trip.id
 
-    # user2 пытается получить чужой trip
     response = client.get(f"/api/trip/{trip_id}", headers=auth_header(token2))
     data = response.get_json()
 
@@ -132,9 +128,8 @@ def test_get_trip_forbidden_for_other_user(client):
     assert "permission" in data["error"].lower()
 
 
-
 # ---------------------------------------------------------
-#        TEST: GET TRIP — NOT FOUND
+# TEST: GET TRIP — NOT FOUND
 # ---------------------------------------------------------
 
 def test_get_trip_not_found(client):
