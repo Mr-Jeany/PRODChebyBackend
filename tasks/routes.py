@@ -6,7 +6,7 @@ from flask import Flask, request, jsonify, Blueprint
 from auth.helpers import require_auth
 from models import db, Task
 from trip.routes import Trip, get_season
-from yandex_gpt import get_gpt_tasks
+from yandex_gpt import get_gpt_tasks, get_gpt_task_from_user
 
 task_bp = Blueprint('task', __name__, url_prefix='/api/task')
 
@@ -257,6 +257,62 @@ def generate_tasks(user, trip_id):
         import traceback
         traceback.print_exc()
         return jsonify({'error': f'Task generation failed: {str(e)}'}), 500
+
+@task_bp.route('/trip/<int:trip_id>/generate_user', methods=['POST'])
+@require_auth
+def generate_user_task(user, trip_id):
+    try:
+        trip = Trip.query.filter_by(id=trip_id, user_id=user.id).first()
+        if not trip:
+            return jsonify({'error': 'Trip not found or access denied'}), 404
+
+        data = request.get_json()
+
+        if "prompt" not in data:
+            return jsonify({'error': 'Missing prompt field'}), 400
+
+        generated_task = get_gpt_task_from_user(data.get("prompt"))
+
+
+        new_task = Task(
+            trip_id=trip_id,
+            category=generated_task['category'],
+            title=generated_task['title'],
+            description=generated_task['description'],
+            date_time=datetime.strptime(generated_task['date_time'], '%Y-%m-%d'),
+            importance=generated_task['importance'],
+            status='pending'
+        )
+
+        db.session.add(new_task)
+        db.session.commit()
+
+        def safe_date_conversion(date_obj):
+            if isinstance(date_obj, datetime):
+                return date_obj
+            elif isinstance(date_obj, str):
+                try:
+                    return datetime.strptime(date_obj, '%Y-%m-%d')
+                except ValueError:
+                    return datetime.fromisoformat(date_obj)
+            else:
+                raise ValueError(f"Unsupported date type: {type(date_obj)}")
+
+        end_date = safe_date_conversion(trip.end_date)
+        start_date = safe_date_conversion(trip.start_date)
+
+        return jsonify({
+            'message': f'Successfully generated task',
+            'generated_task': generated_task,
+        }), 201
+
+    except Exception as e:
+        db.session.rollback()
+        print(f"Task generation failed: {str(e)}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': f'Task generation failed: {str(e)}'}), 500
+
 
 def calculate_task_date(percentage: int, start_date: datetime, trip_duration: int) -> datetime:
     preparation_period = 14

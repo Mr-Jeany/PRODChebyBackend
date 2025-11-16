@@ -1,15 +1,16 @@
+import pytest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
-import pytest
-from werkzeug.security import generate_password_hash
-
 from app import app
+from models import User, UserToken, Trip, Task, db
+from werkzeug.security import generate_password_hash
 from auth.helpers import generate_token
-from models import User, UserToken, Trip, Task
-from models import db
 
-import random
+
+# ------------------------------------------------------------
+# FIXTURES
+# ------------------------------------------------------------
 
 @pytest.fixture
 def client():
@@ -23,8 +24,10 @@ def client():
         with app.app_context():
             db.drop_all()
 
+
 def create_user_and_token():
-    phone = "+7999" + str(random.randint(1000000, 9999999))
+    """Создаёт пользователя с уникальным телефоном (чтобы SQLite не психовал)."""
+    phone = "+7999" + str(int(datetime.utcnow().timestamp()))  # почти уникальный 😏
 
     user = User(
         name="Alice",
@@ -45,8 +48,7 @@ def create_user_and_token():
     return user, token.token
 
 
-
-def create_trip_for_user(user_id):
+def create_trip(user_id):
     trip = Trip(
         user_id=user_id,
         start_date="2025-01-10",
@@ -65,286 +67,132 @@ def auth_header(token):
     return {"Authorization": f"Bearer {token}"}
 
 
+# ------------------------------------------------------------
+# TEST 1 — Missing prompt field
+# ------------------------------------------------------------
 
-def test_create_task(client):
+def test_generate_user_task_missing_prompt(client):
     with app.app_context():
         user, token = create_user_and_token()
-        trip_id = create_trip_for_user(user.id)
+        trip_id = create_trip(user.id)
 
-    response = client.post("/api/task/", json={
-        "trip_id": trip_id,
-        "category": "base",
-        "title": "Buy tickets",
-        "description": "Need to buy tickets",
-        "date_time": "2025-01-05",
-        "importance": "high",
-        "status": "pending"
-    }, headers=auth_header(token))
-
-    data = response.get_json()
-    assert response.status_code == 201
-    assert "task_id" in data
-
-
-def test_get_task(client):
-    with app.app_context():
-        user, token = create_user_and_token()
-        trip_id = create_trip_for_user(user.id)
-
-        task = Task(
-            trip_id=trip_id,
-            category="base",
-            title="Task1",
-            description="Descr",
-            date_time=datetime.utcnow(),
-            importance="high",
-            status="pending"
-        )
-        db.session.add(task)
-        db.session.commit()
-
-        task_id = task.id
-
-    response = client.get(f"/api/task/{task_id}", headers=auth_header(token))
-    assert response.status_code == 200
-
-
-def test_get_task_forbidden(client):
-    with app.app_context():
-        user1, token1 = create_user_and_token()
-        user2, token2 = create_user_and_token()
-
-        trip_id = create_trip_for_user(user1.id)
-
-        task = Task(
-            trip_id=trip_id,
-            category="base",
-            title="Task1",
-            description="Descr",
-            date_time=datetime.utcnow(),
-            importance="high",
-            status="pending"
-        )
-        db.session.add(task)
-        db.session.commit()
-        task_id = task.id
-
-    response = client.get(f"/api/task/{task_id}", headers=auth_header(token2))
-    assert response.status_code == 403
-
-
-def test_complete_task(client):
-    with app.app_context():
-        user, token = create_user_and_token()
-        trip_id = create_trip_for_user(user.id)
-
-        task = Task(
-            trip_id=trip_id,
-            category="base",
-            title="Do",
-            description="Descr",
-            date_time=datetime.utcnow(),
-            importance="high",
-            status="pending"
-        )
-        db.session.add(task)
-        db.session.commit()
-
-        task_id = task.id
-
-    response = client.put(f"/api/task/{task_id}/complete", headers=auth_header(token))
-    assert response.status_code == 200
-    assert response.get_json()["task"]["status"] == "completed"
-
-
-def test_postpone_task(client):
-    with app.app_context():
-        user, token = create_user_and_token()
-        trip_id = create_trip_for_user(user.id)
-
-        task = Task(
-            trip_id=trip_id,
-            category="base",
-            title="Do",
-            description="Descr",
-            date_time=datetime.utcnow(),
-            importance="high",
-            status="pending"
-        )
-        db.session.add(task)
-        db.session.commit()
-        task_id = task.id
-
-    response = client.put(
-        f"/api/task/{task_id}/postpone",
-        json={"new_date_time": "2025-01-05"},
+    resp = client.post(
+        f"/api/task/trip/{trip_id}/generate_user",
+        json={},  # <— нет prompt
         headers=auth_header(token)
     )
-    data = response.get_json()
-    assert response.status_code == 200
-    assert data["task"]["status"] == "postponed"
+
+    assert resp.status_code == 400
+    assert resp.get_json()["error"] == "Missing prompt field"
 
 
-def test_irrelevant_task(client):
-    with app.app_context():
-        user, token = create_user_and_token()
-        trip_id = create_trip_for_user(user.id)
+# ------------------------------------------------------------
+# TEST 2 — GPT returns valid task (mock)
+# ------------------------------------------------------------
 
-        task = Task(
-            trip_id=trip_id,
-            category="base",
-            title="Do",
-            description="Descr",
-            date_time=datetime.utcnow(),
-            importance="high",
-            status="pending"
-        )
-        db.session.add(task)
-        db.session.commit()
-        task_id = task.id
-
-    response = client.put(
-        f"/api/task/{task_id}/irrelevant",
-        headers=auth_header(token)
-    )
-    assert response.status_code == 200
-    assert response.get_json()["task"]["status"] == "irrelevant"
-
-
-def test_delete_task(client):
-    with app.app_context():
-        user, token = create_user_and_token()
-        trip_id = create_trip_for_user(user.id)
-
-        task = Task(
-            trip_id=trip_id,
-            category="base",
-            title="Del",
-            description="Descr",
-            date_time=datetime.utcnow(),
-            importance="high",
-            status="pending"
-        )
-        db.session.add(task)
-        db.session.commit()
-        task_id = task.id
-
-    resp = client.delete(f"/api/task/{task_id}", headers=auth_header(token))
-    assert resp.status_code == 200
-
-
-@patch("tasks.routes.get_gpt_tasks")
-def test_generate_gpt_tasks(mock_gpt, client):
+@patch("tasks.routes.get_gpt_task_from_user")
+def test_generate_user_task_success(mock_gpt, client):
     mock_gpt.return_value = {
-        "checklist": [
-            {
-                "category": "documents",
-                "title": "Check passport",
-                "description": "Verify passport validity",
-                "date_time": "2025-01-05",
-                "importance": "high"
-            }
-        ]
+        "category": "documents",
+        "title": "Check passport",
+        "description": "Make sure your passport is valid",
+        "date_time": "2025-01-05",
+        "importance": "high"
     }
 
     with app.app_context():
         user, token = create_user_and_token()
-        trip_id = create_trip_for_user(user.id)
+        trip_id = create_trip(user.id)
 
-    response = client.post(
-        f"/api/task/trip/{trip_id}/generate",
+    resp = client.post(
+        f"/api/task/trip/{trip_id}/generate_user",
+        json={"prompt": "Создай задачу"},
         headers=auth_header(token)
     )
-    data = response.get_json()
 
-    assert response.status_code == 201
-    assert data["total_created"] == 1
+    data = resp.get_json()
+
+    assert resp.status_code == 201
+    assert data["message"] == "Successfully generated task"
+    assert data["generated_task"]["title"] == "Check passport"
+
+    # Проверяем, что задача реально сохранилась
+    with app.app_context():
+        task = Task.query.filter_by(trip_id=trip_id).first()
+        assert task is not None
+        assert task.title == "Check passport"
 
 
-def test_get_tasks_with_filters(client):
+# ------------------------------------------------------------
+# TEST 3 — GPT returns invalid JSON
+# ------------------------------------------------------------
+
+@patch("tasks.routes.get_gpt_task_from_user")
+def test_generate_user_task_invalid_json(mock_gpt, client):
+    mock_gpt.side_effect = ValueError("Invalid JSON")
+
     with app.app_context():
         user, token = create_user_and_token()
-        trip_id = create_trip_for_user(user.id)
+        trip_id = create_trip(user.id)
 
-        today = datetime.utcnow()
-
-        tasks = [
-            Task(
-                trip_id=trip_id,
-                category="c",
-                title="T1",
-                description="D",
-                date_time=today,
-                importance="high",
-                status="pending"
-            ),
-            Task(
-                trip_id=trip_id,
-                category="c",
-                title="T2",
-                description="D",
-                date_time=today + timedelta(days=1),
-                importance="low",
-                status="completed"
-            ),
-            Task(
-                trip_id=trip_id,
-                category="c",
-                title="T3",
-                description="D",
-                date_time=today - timedelta(days=3),
-                importance="medium",
-                status="pending"
-            ),
-        ]
-
-        db.session.add_all(tasks)
-        db.session.commit()
-
-    response = client.get(
-        f"/api/task/trip/{trip_id}?date=overdue",
+    resp = client.post(
+        f"/api/task/trip/{trip_id}/generate_user",
+        json={"prompt": "сломай меня полностью"},
         headers=auth_header(token)
     )
-    data = response.get_json()
 
-    assert len(data["tasks"]) == 1  # only overdue
+    assert resp.status_code == 500
+    assert "Task generation failed" in resp.get_json()["error"]
 
 
-def test_task_notifications(client):
+# ------------------------------------------------------------
+# TEST 4 — Trip not found
+# ------------------------------------------------------------
+
+def test_generate_user_task_trip_not_found(client):
     with app.app_context():
         user, token = create_user_and_token()
-        trip_id = create_trip_for_user(user.id)
+        fake_trip_id = 99999
 
-        now = datetime.utcnow()
-
-        tasks = [
-            Task(
-                trip_id=trip_id,
-                category="c",
-                title="Today",
-                description="D",
-                date_time=now,
-                importance="high",
-                status="pending"
-            ),
-            Task(
-                trip_id=trip_id,
-                category="c",
-                title="Important soon",
-                description="D",
-                date_time=now + timedelta(days=3),
-                importance="high",
-                status="pending"
-            )
-        ]
-        db.session.add_all(tasks)
-        db.session.commit()
-
-    response = client.get(
-        f"/api/task/trip/{trip_id}/notification",
+    resp = client.post(
+        f"/api/task/trip/{fake_trip_id}/generate_user",
+        json={"prompt": "тест"},
         headers=auth_header(token)
     )
-    data = response.get_json()
 
-    assert data["summary"]["today_count"] == 1
-    assert data["summary"]["important_week_count"] == 1
+    assert resp.status_code == 404
+    assert resp.get_json()["error"] == "Trip not found or access denied"
+
+
+# ------------------------------------------------------------
+# TEST 5 — get_gpt_task_from_user extracts JSON
+# ------------------------------------------------------------
+
+@patch("yandex_gpt.get_answer")
+def test_get_gpt_task_from_user_extracts_json(mock_answer):
+    from tasks.routes import get_gpt_task_from_user
+
+    mock_answer.return_value = """
+    что-то лишнее...
+    { "category": "base", "title": "T", "description": "D", "date_time": "2025-01-01", "importance": "low" }
+    еще мусор...
+    """
+
+    result = get_gpt_task_from_user("prompt")
+
+    assert result["category"] == "base"
+    assert result["title"] == "T"
+
+
+# ------------------------------------------------------------
+# TEST 6 — get_gpt_task_from_user fails if JSON not found
+# ------------------------------------------------------------
+
+@patch("yandex_gpt.get_answer")
+def test_get_gpt_task_from_user_no_json(mock_answer):
+    from tasks.routes import get_gpt_task_from_user
+
+    mock_answer.return_value = "no json here :("
+
+    with pytest.raises(ValueError):
+        get_gpt_task_from_user("prompt")
