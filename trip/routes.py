@@ -25,7 +25,7 @@ def get_user_trips(user):
     trips = Trip.query.filter_by(user_id=user.id).all()
 
     if not trips:
-        return jsonify({'message': 'No trips found', 'trips': []})
+        return jsonify({'message': 'No trips found', 'trips': []}), 400
 
     trips_list = []
     for trip in trips:
@@ -42,7 +42,7 @@ def get_user_trips(user):
         'success': True,
         'total_trips': len(trips),
         'trips': trips_list
-    })
+    }), 201
 
 @trip_bp.route('/', methods=['POST'])
 @require_auth
