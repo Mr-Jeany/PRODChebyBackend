@@ -375,10 +375,11 @@ def test_generate_gpt_tasks(mock_gpt, client):
         user_id, token = create_user_and_token()
         trip_id = create_trip(user_id)
 
-    response = client.get(
+    response = client.post(
         f"/api/task/trip/{trip_id}/generate",
         headers=auth_header(token)
     )
+
     data = response.get_json()
 
     assert response.status_code == 201
