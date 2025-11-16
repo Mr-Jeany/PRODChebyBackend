@@ -14,7 +14,12 @@ from flask_swagger_ui import get_swaggerui_blueprint
 from flask_cors import CORS
 
 app = Flask(__name__)
-CORS(app, supports_credentials=True, resources={r"/*": {"origins": "*"}})
+CORS(app,
+    resources={r"/*": {"origins": "*"}},
+    supports_credentials=True,
+    allow_headers=["Content-Type", "Authorization"],
+    methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+)
 
 SWAGGER_URL = '/apidocs'
 API_URL = '/static/swagger.yaml'
