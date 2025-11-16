@@ -198,7 +198,7 @@ def generate_fallback_checklist(trip: Trip) -> List[Dict]:
         return []  # Возвращаем пустой список вместо ошибки
 
 
-@task_bp.route('/trip/<int:trip_id>/generate', methods=['POST'])
+@task_bp.route('/trip/<int:trip_id>/generate', methods=['GET'])
 @require_auth
 def generate_tasks(user, trip_id):
     try:
