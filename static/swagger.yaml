@@ -297,7 +297,7 @@ paths:
           description: Task list
 
   /task/trip/{trip_id}/generate:
-    get:
+    post:
       summary: Generate GPT checklist
       tags: [Tasks]
       security:
