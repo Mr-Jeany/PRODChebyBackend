@@ -1,6 +1,8 @@
 # db_setup.py
-from models import db
 from flask import Flask
+
+from models import db
+
 
 def init_db(app: Flask):
 

@@ -1,8 +1,8 @@
-import traceback
-from flask import Flask, request, jsonify, Blueprint
 from datetime import datetime
+
+from flask import Flask, request, jsonify, Blueprint
+
 from auth.helpers import require_auth
-import random
 from models import db, Trip
 
 trip_bp = Blueprint('trip', __name__, url_prefix='/api/trip')

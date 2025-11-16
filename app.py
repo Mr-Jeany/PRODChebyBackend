@@ -2,14 +2,15 @@
 # Основной файл, которые связывает всё и вся
 #
 from flask import Flask
+from flask_cors import CORS
+from flask_swagger_ui import get_swaggerui_blueprint
+
+from auth.routes import auth_bp
 from config import *
 from db_setup import init_db
-from auth.routes import auth_bp
-from utils.routes import utils_bp
-from trip.routes import trip_bp
 from tasks.routes import task_bp
-from flask_swagger_ui import get_swaggerui_blueprint
-from flask_cors import CORS
+from trip.routes import trip_bp
+from utils.routes import utils_bp
 
 app = Flask(__name__)
 CORS(app,

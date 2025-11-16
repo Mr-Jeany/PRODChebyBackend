@@ -1,9 +1,11 @@
-import pytest
-from app import app, db
-from models import User, UserToken, Trip
-from werkzeug.security import generate_password_hash
-from auth.helpers import generate_token
 import datetime
+
+import pytest
+from werkzeug.security import generate_password_hash
+
+from app import app, db
+from auth.helpers import generate_token
+from models import User, UserToken, Trip
 
 
 @pytest.fixture
