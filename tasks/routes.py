@@ -80,6 +80,7 @@ def generate_gpt_checklist(trip: Trip):
 - Тип поездки: {country_type} (заграничная / внутренняя)
 - С кем едет: {trip.people}
 - Транспорт: {trip.transport}
+- Дата создания поездки: {trip.created_at}
 """)
 
         return response
