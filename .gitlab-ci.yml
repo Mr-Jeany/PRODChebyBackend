@@ -6,10 +6,13 @@ stages:
 test-image:
   stage: test
   image: python:3.12
-  script:
+  before_script:
     - pip install -r requirements.txt
-    - pip install pytest
-    - pytest
+    - pip install pytest pytest-cov
+
+  script:
+    - echo "Running tests with coverage..."
+    - pytest --cov --cov-report=term-missing
 
 build-image:
   stage: build

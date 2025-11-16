@@ -181,7 +181,7 @@ def generate_fallback_checklist(trip: Trip) -> List[Dict]:
         traceback.print_exc()
         return []
 
-@task_bp.route('/trip/<int:trip_id>/generate', methods=['GET'])
+@task_bp.route('/trip/<int:trip_id>/generate', methods=['POST'])
 @require_auth
 def generate_tasks(user, trip_id):
     try:
