@@ -271,7 +271,17 @@ def generate_user_task(user, trip_id):
         if "prompt" not in data:
             return jsonify({'error': 'Missing prompt field'}), 400
 
-        generated_task = get_gpt_task_from_user(data.get("prompt"))
+        generated_task = get_gpt_task_from_user(f"""
+    Промпт пользователя: {data.get('prompt')}
+    
+    - Дата начала поездки: {trip.start_date}
+    - Дата окончания поездки: {trip.end_date}
+    - Город назначения: {trip.city}
+    - Тип поездки: {trip.foreign_country}
+    - С кем едет: {trip.people}
+    - Транспорт: {trip.transport}
+    - Дата создания поездки: {trip.created_at}
+""")
 
 
         new_task = Task(

@@ -64,7 +64,7 @@ paths:
 
   /auth/register:
     post:
-      summary: Register a new user
+      summary: Register a new user (Phone format - 79XXXXXXXXX)
       tags: [Auth]
       requestBody:
         required: true
@@ -310,6 +310,99 @@ paths:
       responses:
         201:
           description: Tasks generated
+
+  /api/task/trip/{trip_id}/generate_user:
+    post:
+      summary: Generate a custom task from user prompt
+      description: >
+        Генерирует *одну* задачу для поездки на основе пользовательского промпта.
+        Использует YandexGPT для обработки текста. Требует Bearer токен.
+      tags:
+        - Tasks
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: trip_id
+          in: path
+          description: ID поездки, для которой создаётся задача
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - prompt
+              properties:
+                prompt:
+                  type: string
+                  example: "Напомни собрать документы перед поездкой"
+                  description: >
+                    Пользовательский текст/пожелание, на основе которого YandexGPT создаст задачу.
+      responses:
+        '201':
+          description: Successfully generated task
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Successfully generated task
+                  generated_task:
+                    type: object
+                    properties:
+                      category:
+                        type: string
+                        example: documents
+                      title:
+                        type: string
+                        example: Check passport
+                      description:
+                        type: string
+                        example: Убедиться, что паспорт действителен
+                      date_time:
+                        type: string
+                        format: date
+                        example: "2025-01-05"
+                      importance:
+                        type: string
+                        example: high
+        '400':
+          description: Missing prompt field
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Missing prompt field
+        '404':
+          description: Trip not found or access denied
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Trip not found or access denied
+        '500':
+          description: Internal GPT / generation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Task generation failed: <error>"
+
 
   /task/trip/{trip_id}/notification:
     get:
