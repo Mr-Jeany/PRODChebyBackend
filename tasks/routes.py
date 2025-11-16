@@ -280,6 +280,7 @@ def generate_tasks(user, trip_id):
         import traceback
         traceback.print_exc()
         return jsonify({'error': f'Task generation failed: {str(e)}'}), 500
+
 def calculate_task_date(percentage: int, start_date: datetime, trip_duration: int) -> datetime:
     preparation_period = 14
     preparation_start = start_date - timedelta(days=preparation_period)
@@ -425,6 +426,45 @@ def get_tasks(user, trip_id):
             'date': date_filter,
             'importance': importance_filter,
             'total_filtered': len(tasks)
+        }
+    })
+
+@task_bp.route('/trip/<int:trip_id>/notification', methods=['GET'])
+@require_auth
+def get_tasks_notification(user, trip_id):
+    trip = Trip.query.filter_by(id=trip_id, user_id=user.id).first()
+    if not trip:
+        return jsonify({'error': 'Trip not found or access denied'}), 404
+
+    today = datetime.utcnow().date()
+    week_end = today + timedelta(days=7)
+
+    all_tasks = Task.query.filter(
+        Task.trip_id == trip_id,
+        Task.status != "completed"
+    ).order_by(
+        Task.date_time.asc(),
+        Task.importance.desc()
+    ).all()
+
+    today_tasks = []
+    important_week_tasks = []
+
+    for task in all_tasks:
+        task_date = task.date_time.date() if isinstance(task.date_time, datetime) else task.date_time
+
+        if task_date == today:
+            today_tasks.append(task)
+        elif task.importance == "high" and task_date <= week_end:
+            important_week_tasks.append(task)
+
+    return jsonify({
+        'today_tasks': [task.to_dict() for task in today_tasks],
+        'important_week_tasks': [task.to_dict() for task in important_week_tasks],
+        'summary': {
+            'today_count': len(today_tasks),
+            'important_week_count': len(important_week_tasks),
+            'trip_city': trip.city
         }
     })
 
