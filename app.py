@@ -3,7 +3,6 @@
 #
 from flask import Flask
 from config import *
-from models import db
 from db_setup import init_db
 from auth.routes import auth_bp
 from utils.routes import utils_bp

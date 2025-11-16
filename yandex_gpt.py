@@ -1,6 +1,7 @@
-from yandex_cloud_ml_sdk import YCloudML
 import json
 import re
+
+from yandex_cloud_ml_sdk import YCloudML
 
 
 def get_answer(sprompt, uprompt):
@@ -81,21 +82,17 @@ def get_gpt_tasks(info):
 Верни только JSON, без пояснений.
 """
 
-    # Подставить данные в шаблон
     prompt = info
     print(prompt)
 
-    # Получить ответ от модели
-    raw_text = get_answer(CHECKLIST_PROMPT_TEMPLATE, prompt)  # твоя функция
+    raw_text = get_answer(CHECKLIST_PROMPT_TEMPLATE, prompt)
 
-    # --- НАДЕЖНО ВЫРЕЗАТЬ JSON ЧЕРЕЗ re ---
     match = re.search(r'\{[\s\S]*\}', raw_text)
     if not match:
         raise ValueError(f"No JSON found in model response: {raw_text}")
 
     json_str = match.group(0)
 
-    # Декодировать JSON
     try:
         checklist_data = json.loads(json_str)
     except json.JSONDecodeError as e:
