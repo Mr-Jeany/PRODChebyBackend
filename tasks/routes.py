@@ -1,15 +1,12 @@
-
-import traceback
-from flask import Flask, request, jsonify, Blueprint
 from datetime import datetime, timedelta
-from typing import Dict, List, Any
-from sqlalchemy import case
+from typing import Dict, List
+
+from flask import Flask, request, jsonify, Blueprint
 
 from auth.helpers import require_auth
+from models import db, Task
 from trip.routes import Trip, get_season
-import random
 from yandex_gpt import get_gpt_tasks
-from models import db, Task, StaticTask
 
 task_bp = Blueprint('task', __name__, url_prefix='/api/task')
 
@@ -19,8 +16,6 @@ TASK_STATUSES = {
     'postponed': 'отложено',
     'irrelevant': 'неактуально'
 }
-
-
 
 @task_bp.route('/<int:task_id>', methods=['GET'])
 @require_auth
@@ -33,7 +28,6 @@ def get_task(user, task_id):
         return jsonify(task.to_dict())
     else:
         return jsonify({'error': 'You have no permission to view this task'}), 403
-
 
 @task_bp.route('/', methods=['POST'])
 @require_auth
@@ -67,9 +61,6 @@ def create_task(user):
 
 
 def generate_gpt_checklist(trip: Trip):
-    """
-    Генерирует чеклист через YandexGPT или использует fallback
-    """
     try:
         country_type = "заграничная" if trip.foreign_country else "внутренняя"
 
@@ -85,7 +76,6 @@ def generate_gpt_checklist(trip: Trip):
 
         return response
 
-
     except Exception as e:
         print(f"GPT generation failed: {str(e)}")
         import traceback
@@ -94,11 +84,9 @@ def generate_gpt_checklist(trip: Trip):
         return generate_fallback_checklist(trip)
 
 def generate_fallback_checklist(trip: Trip) -> List[Dict]:
-    """Резервный чеклист если YandexGPT недоступен"""
     try:
         base_tasks = []
 
-        # Безопасное преобразование дат
         if hasattr(trip.start_date, 'strftime'):
             start_date = trip.start_date
         else:
@@ -106,7 +94,6 @@ def generate_fallback_checklist(trip: Trip) -> List[Dict]:
 
         today = datetime.now()
 
-        # Базовые задачи для всех поездок
         base_tasks.extend([
             {
                 "category": "documents",
@@ -131,7 +118,6 @@ def generate_fallback_checklist(trip: Trip) -> List[Dict]:
             }
         ])
 
-        # Задачи для заграничных поездок
         if trip.foreign_country:
             base_tasks.extend([
                 {
@@ -150,7 +136,6 @@ def generate_fallback_checklist(trip: Trip) -> List[Dict]:
                 }
             ])
 
-        # Задачи если есть дети
         if trip.people == 'family':
             base_tasks.append({
                 "category": "children",
@@ -160,7 +145,6 @@ def generate_fallback_checklist(trip: Trip) -> List[Dict]:
                 "importance": "medium"
             })
 
-        # Сезонные задачи
         season = get_season(trip.start_date)
         if season == "summer":
             base_tasks.append({
@@ -179,7 +163,6 @@ def generate_fallback_checklist(trip: Trip) -> List[Dict]:
                 "importance": "medium"
             })
 
-        # Транспортные задачи
         if trip.transport == 'plane':
             base_tasks.append({
                 "category": "base",
@@ -196,8 +179,7 @@ def generate_fallback_checklist(trip: Trip) -> List[Dict]:
         print(f"Error in fallback checklist: {str(e)}")
         import traceback
         traceback.print_exc()
-        return []  # Возвращаем пустой список вместо ошибки
-
+        return []
 
 @task_bp.route('/trip/<int:trip_id>/generate', methods=['GET'])
 @require_auth
@@ -209,7 +191,6 @@ def generate_tasks(user, trip_id):
 
         print(f"Generating tasks for trip: {trip.id}, user: {user.id}")
 
-        # Генерируем задачи
         gpt_tasks = generate_gpt_checklist(trip)
 
         print(f"Received {len(gpt_tasks)} tasks from generator")
@@ -218,18 +199,15 @@ def generate_tasks(user, trip_id):
         generated_tasks = []
 
         for gpt_task in gpt_tasks['checklist']:
-            # Проверяем, что gpt_task является словарем
             if not isinstance(gpt_task, dict):
                 print(f"Skipping invalid task (not a dict): {gpt_task}")
                 continue
 
-            # Проверяем обязательные поля
             required_fields = ['title', 'category', 'description', 'date_time', 'importance']
             if not all(field in gpt_task for field in required_fields):
                 print(f"Skipping task with missing fields: {gpt_task}")
                 continue
 
-            # Создаем задачу для поездки
             new_task = Task(
                 trip_id=trip_id,
                 category=gpt_task['category'],
@@ -250,11 +228,9 @@ def generate_tasks(user, trip_id):
                 'status': new_task.status
             })
 
-        # Коммитим все созданные задачи
         db.session.commit()
 
         def safe_date_conversion(date_obj):
-            """Безопасно преобразует дату в datetime объект"""
             if isinstance(date_obj, datetime):
                 return date_obj
             elif isinstance(date_obj, str):
@@ -297,8 +273,6 @@ def calculate_task_date(percentage: int, start_date: datetime, trip_duration: in
 
     return task_date
 
-
-# Остальные методы остаются без изменений
 @task_bp.route('/<int:task_id>/complete', methods=['PUT'])
 @require_auth
 def complete_task(user, task_id):
@@ -316,7 +290,6 @@ def complete_task(user, task_id):
         'message': 'Задача отмечена как выполненная',
         'task': task.to_dict()
     })
-
 
 @task_bp.route('/<int:task_id>/postpone', methods=['PUT'])
 @require_auth
@@ -342,7 +315,6 @@ def postpone_task(user, task_id):
         'task': task.to_dict()
     })
 
-
 @task_bp.route('/<int:task_id>/irrelevant', methods=['PUT'])
 @require_auth
 def irrelevant_task(user, task_id):
@@ -360,7 +332,6 @@ def irrelevant_task(user, task_id):
         'message': 'Задача отмечена как неактуальная',
         'task': task.to_dict()
     })
-
 
 @task_bp.route('/trip/<int:trip_id>', methods=['GET'])
 @require_auth
@@ -476,7 +447,6 @@ def delete_task(user, task_id):
     if not task:
         return jsonify({'error': 'Task not found'}), 404
 
-    # Проверка прав
     if user.id != task.trip.user.id:
         return jsonify({'error': 'You have no permission to delete this task'}), 403
 
