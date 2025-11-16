@@ -1,5 +1,6 @@
 import pytest
-from app import app, db
+from app import app
+from models import db
 from models import User, UserToken, Trip
 from werkzeug.security import generate_password_hash
 from auth.helpers import generate_token
