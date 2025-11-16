@@ -24,6 +24,31 @@ def get_trip(user, trip_id):
     else:
         return jsonify({'error': 'You have no permission to view this trip'}), 403
 
+@trip_bp.route('/all', methods=['GET'])
+@require_auth
+def get_user_trips(user):
+    trips = Trip.query.filter_by(user_id=user.id).all()
+
+    if not trips:
+        return jsonify({'message': 'No trips found', 'trips': []})
+
+    trips_list = []
+    for trip in trips:
+        trips_list.append({
+            'id': trip.id,
+            'city': trip.city,
+            'start_date': trip.start_date.isoformat() if isinstance(trip.start_date, datetime) else trip.start_date,
+            'end_date': trip.end_date.isoformat() if isinstance(trip.end_date, datetime) else trip.end_date,
+            'foreign_country': trip.foreign_country,
+            'transport': trip.transport
+        })
+
+    return jsonify({
+        'success': True,
+        'total_trips': len(trips),
+        'trips': trips_list
+    })
+
 @trip_bp.route('/', methods=['POST'])
 @require_auth
 def create_trip(user):
