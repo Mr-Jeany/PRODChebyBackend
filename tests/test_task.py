@@ -8,10 +8,6 @@ from werkzeug.security import generate_password_hash
 from auth.helpers import generate_token
 
 
-# ------------------------------------------------------------
-# FIXTURES
-# ------------------------------------------------------------
-
 @pytest.fixture
 def client():
     app.config["TESTING"] = True
@@ -26,8 +22,8 @@ def client():
 
 
 def create_user_and_token():
-    """Создаёт пользователя с уникальным телефоном (чтобы SQLite не психовал)."""
-    phone = "+7999" + str(int(datetime.utcnow().timestamp()))  # почти уникальный 😏
+    """Создаёт пользователя с уникальным телефоном."""
+    phone = "7999" + str(int(datetime.utcnow().timestamp()))
 
     user = User(
         name="Alice",
@@ -68,7 +64,7 @@ def auth_header(token):
 
 
 # ------------------------------------------------------------
-# TEST 1 — Missing prompt field
+# TEST 1 — Missing prompt
 # ------------------------------------------------------------
 
 def test_generate_user_task_missing_prompt(client):
@@ -78,7 +74,7 @@ def test_generate_user_task_missing_prompt(client):
 
     resp = client.post(
         f"/api/task/trip/{trip_id}/generate_user",
-        json={},  # <— нет prompt
+        json={},
         headers=auth_header(token)
     )
 
@@ -87,7 +83,7 @@ def test_generate_user_task_missing_prompt(client):
 
 
 # ------------------------------------------------------------
-# TEST 2 — GPT returns valid task (mock)
+# TEST 2 — GPT success
 # ------------------------------------------------------------
 
 @patch("tasks.routes.get_gpt_task_from_user")
@@ -116,15 +112,15 @@ def test_generate_user_task_success(mock_gpt, client):
     assert data["message"] == "Successfully generated task"
     assert data["generated_task"]["title"] == "Check passport"
 
-    # Проверяем, что задача реально сохранилась
+    # Check task saved
     with app.app_context():
-        task = Task.query.filter_by(trip_id=trip_id).first()
-        assert task is not None
-        assert task.title == "Check passport"
+        saved = Task.query.filter_by(trip_id=trip_id).first()
+        assert saved is not None
+        assert saved.title == "Check passport"
 
 
 # ------------------------------------------------------------
-# TEST 3 — GPT returns invalid JSON
+# TEST 3 — GPT raises JSON parse error
 # ------------------------------------------------------------
 
 @patch("tasks.routes.get_gpt_task_from_user")
@@ -137,7 +133,7 @@ def test_generate_user_task_invalid_json(mock_gpt, client):
 
     resp = client.post(
         f"/api/task/trip/{trip_id}/generate_user",
-        json={"prompt": "сломай меня полностью"},
+        json={"prompt": "сломай меня"},
         headers=auth_header(token)
     )
 
@@ -152,11 +148,10 @@ def test_generate_user_task_invalid_json(mock_gpt, client):
 def test_generate_user_task_trip_not_found(client):
     with app.app_context():
         user, token = create_user_and_token()
-        fake_trip_id = 99999
 
     resp = client.post(
-        f"/api/task/trip/{fake_trip_id}/generate_user",
-        json={"prompt": "тест"},
+        "/api/task/trip/99999/generate_user",
+        json={"prompt": "test"},
         headers=auth_header(token)
     )
 
@@ -173,7 +168,7 @@ def test_get_gpt_task_from_user_extracts_json(mock_answer):
     from tasks.routes import get_gpt_task_from_user
 
     mock_answer.return_value = """
-    что-то лишнее...
+    мусор...
     { "category": "base", "title": "T", "description": "D", "date_time": "2025-01-01", "importance": "low" }
     еще мусор...
     """
@@ -185,14 +180,14 @@ def test_get_gpt_task_from_user_extracts_json(mock_answer):
 
 
 # ------------------------------------------------------------
-# TEST 6 — get_gpt_task_from_user fails if JSON not found
+# TEST 6 — get_gpt_task_from_user no JSON found
 # ------------------------------------------------------------
 
 @patch("yandex_gpt.get_answer")
 def test_get_gpt_task_from_user_no_json(mock_answer):
     from tasks.routes import get_gpt_task_from_user
 
-    mock_answer.return_value = "no json here :("
+    mock_answer.return_value = "тут нет json :("
 
     with pytest.raises(ValueError):
         get_gpt_task_from_user("prompt")

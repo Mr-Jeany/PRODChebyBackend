@@ -24,7 +24,7 @@ def test_register_and_login(client):
     # ---------- Регистрация ----------
     response = client.post("/api/auth/register", json={
         "name": "Alice",
-        "phone": "+79111111111",
+        "phone": "79111111111",
         "password": "password123"
     })
 
@@ -37,7 +37,7 @@ def test_register_and_login(client):
 
     # ---------- Логин ----------
     response = client.post("/api/auth/login", json={
-        "phone": "+79111111111",
+        "phone": "79111111111",
         "password": "password123"
     })
 
@@ -57,4 +57,4 @@ def test_register_and_login(client):
 
     assert data["success"] is True
     assert data["name"] == "Alice"
-    assert data["phone"] == "+79111111111"
+    assert data["phone"] == "79111111111"
