@@ -5,10 +5,7 @@ from yandex_cloud_ml_sdk import YCloudML
 
 
 def get_answer(sprompt, uprompt):
-    sdk = YCloudML(
-        folder_id="FOLDER_ID",
-        auth="AUTH",
-    )
+    sdk = YCloudML()
 
     model = sdk.models.completions('yandexgpt-lite')
     model.configure(
