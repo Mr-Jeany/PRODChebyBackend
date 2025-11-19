@@ -6,8 +6,8 @@ from yandex_cloud_ml_sdk import YCloudML
 
 def get_answer(sprompt, uprompt):
     sdk = YCloudML(
-        folder_id="b1grlh2bqatdjmcl9tt0",
-        auth="AQVNzTDpE9aJS4sS-T2TOa2txKCSE6nXsip3jxO3",
+        folder_id="FOLDER_ID",
+        auth="AUTH",
     )
 
     model = sdk.models.completions('yandexgpt-lite')
